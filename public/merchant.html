@@ -325,7 +325,8 @@ function esc(x){const a=document.createElement("span");a.textContent=x;return a.
   document.getElementById("epHistory").innerText = `${renderBackendUrl}/v1/history?key=${userApiKey}`;
   document.getElementById("epValidate").innerText = `${renderBackendUrl}/v1/validate_token`;
 
-  const allPay = await rtdb(`/payments?orderBy=${encodeURIComponent('"userId"')}&equalTo=${encodeURIComponent(uid)}`) || {};
+  // equalTo অবশ্যই JSON-quoted হতে হয় (%22uid%22) — না হলে Firebase 400 দেয়
+  const allPay = await rtdb(`/payments?orderBy=${encodeURIComponent('"userId"')}&equalTo=${encodeURIComponent(JSON.stringify(uid))}`) || {};
   const pays = Object.values(allPay).filter(p => p.userId === uid).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
   document.getElementById("stPay").textContent = pays.length;
   document.getElementById("stPaid").textContent = pays.filter(p => p.status === 'paid').length;
