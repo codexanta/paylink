@@ -41,6 +41,7 @@ const server=require('./server').listen(0,'127.0.0.1',async()=>{
     assert.equal(r.status,404,'/apifoo must NOT be rewritten');
     r=await call('/definitely-missing-page');
     assert.equal(r.status,404,'404 page');
+    assert.match(await r.text(),/পেজটি পাওয়া যায়নি/,'Express must render the custom 404 page');
 
     server.close();
 

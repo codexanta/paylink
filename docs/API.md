@@ -41,7 +41,8 @@ GET /v1/history?key=pk_live_xxxxxxxxxxxxxxxx
 
 | Endpoint | সীমা (প্রতি IP) |
 | --- | --- |
-| `GET /v1/go` | ৬০ / মিনিট |
+| `GET|POST /v1/go` | ৬০ / মিনিট |
+| `POST /v1/payments` | ৬০ / মিনিট |
 | `POST /checkout/:id/live_check` | ৯০ / মিনিট |
 | `POST /checkout/:id/cancel` | ৩০ / মিনিট |
 | `POST /v1/webhook_sms` | ৬০ / মিনিট |
@@ -87,7 +88,7 @@ Auth: API key
 | `key` / `X-API-Key` | string | ✅ | মার্চেন্ট API key |
 | `amount` | number | ✅ | ১ – ১,০০,০০০ (দুই দশমিক পর্যন্ত) |
 | `order_id` | string | ❌ | আপনার order ID (সর্বোচ্চ ১০০ অক্ষর); না দিলে auto-generate |
-| `success_url` | string | ❌ | পেমেন্ট সফল হলে যে URL-এ ক্রেতা যাবে — **শুধু `https://`**। ড্যাশবোর্ডে "অনুমোদিত ডোমেইন" সেট থাকলে ওই domain-এর বাইরের URL গ্রহণ করা হবে না |
+| `success_url` | string | ❌ | পেমেন্ট সফল হলে যে URL-এ ক্রেতা যাবে — **শুধু `https://`**, embedded username/password নেই। ড্যাশবোর্ডে "অনুমোদিত ডোমেইন" সেট থাকলে ওই domain-এর বাইরের URL গ্রহণ করা হবে না; অবৈধ/অননুমোদিত URL সরাসরি বাতিল হবে |
 
 **সফল হলে:** `302 Redirect` → `/checkout পেজ` (`/pay.html?p=pay_xxxx`)
 
@@ -117,6 +118,28 @@ const goUrl = `${BASE}/v1/go?amount=150&order_id=ORD_451` +
 const r = await fetch(goUrl, { headers: { 'X-API-Key': process.env.PAYLINK_KEY } });
 // r.headers.get('location') → customer-কে সেই URL-এ redirect করুন
 ```
+
+---
+
+### 4.2.1 JSON Payment Creation (Dashboard Test Link)
+
+```http
+POST /v1/payments
+Content-Type: application/json
+X-API-Key: pk_live_xxxxxxxxxxxxxxxx
+```
+
+```json
+{ "amount": 150, "order_id": "TEST_1730000000000" }
+```
+
+`amount` এবং `order_id` `GET /v1/go`-এর নিয়ম মেনে চলে। ঐচ্ছিক `success_url` একই HTTPS/domain validation অনুসরণ করে। সফল হলে `201 Created` response:
+
+```json
+{ "ok": true, "payment_id": "pay_ab12...", "checkout_url": "/pay.html?p=pay_ab12..." }
+```
+
+মার্চেন্ট ড্যাশবোর্ড এই endpoint ব্যবহার করে; browser থেকে সরাসরি `/payments` RTDB write করে না।
 
 ---
 
@@ -162,6 +185,8 @@ Content-Type: application/json
 | --- | --- |
 | `trx_id` | ক্রেতা যে TrxID দিয়েছে (সাধারণত বাধ্যতামূলক) |
 | `sender_number` | শুধু তখন, যখন মার্চেন্ট "TrxID স্কিপ" চালু রেখেছেন — প্রেরকের নম্বর (`01XXXXXXXXX`) |
+
+`skipTrx` `true` না হলে (missing বা `false` সহ) sender-only match গ্রহণ করা হয় না; TrxID দিতে হবে।
 
 **Response:**
 
@@ -381,7 +406,8 @@ if (d.valid && d.amount === order.amount && d.payment_id === order.id) deliver()
 
 বিস্তারণ নিয়ম README.md-তে। মূল বিষয়গুলো:
 
-- **Env vars:** `TOKEN_SECRET` (৩২+ অক্ষর, বাধ্যতামূলক), `FIREBASE_SERVICE_ACCOUNT`, ঐচ্ছিক `RTDB_URL`, `SITE_URL`, `ALLOWED_ORIGINS`, `RATE_LIMIT=off` (শুধু টেস্টে)
+- **Env vars:** `TOKEN_SECRET` (৩২+ অক্ষর, বাধ্যতামূলক), `FIREBASE_SERVICE_ACCOUNT`, ঐচ্ছিক `RTDB_URL`, `ALLOWED_ORIGINS`, `RATE_LIMIT=off` (শুধু টেস্টে)
+- `/v1/go` সবসময় একই-origin `/pay.html?p=...` checkout-এ redirect করে; external redirect environment variable ব্যবহার করা হয় না
 - **Firebase rules:** `firebase-rules.json`-এর `paylink` অংশ Console-এ publish করুন
 - **Firebase Auth → Authorized domains:** আপনার Render hostname যোগ করুন
 - Health check: `GET /health`

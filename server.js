@@ -112,11 +112,15 @@ const FIVE_MIN = 5 * 60 * 1000;  // SMS ম্যাচিং উইন্ডো
 const SMS_FUTURE_TOLERANCE = 30000;
 
 /* ---------------- Firebase helpers (error log সহ) ---------------- */
-async function fbGet(path) {
+async function fbGet(path, strict = false) {
   try {
     const s = await db.ref(`paylink${path}`).once('value');
     return s.val() || {};
-  } catch (e) { console.error('[fbGet]', path, e.message); return {}; }
+  } catch (e) {
+    console.error('[fbGet]', path, e.message);
+    // A failed security-policy lookup must not be mistaken for an empty allowlist.
+    return strict ? null : {};
+  }
 }
 async function fbSet(path, data) {
   try { await db.ref(`paylink${path}`).set(data); return true; }
@@ -169,11 +173,53 @@ function normalizeTs(v) {
   if (ts < 1e12) ts *= 1000;   // seconds → ms
   return ts;
 }
+function paymentCreatedAt(pay) {
+  // Older invoices may use created_at and/or seconds instead of createdAt/ms.
+  return normalizeTs(pay && (pay.createdAt || pay.created_at));
+}
+function paymentExpiresAt(pay) {
+  // Keep legacy expiry values usable, but never invent an expiry when absent.
+  return normalizeTs(pay && (pay.expiresAt || pay.expires_at));
+}
 function smsTimestampError(ts, now = Date.now()) {
   if (!ts) return 'Valid SMS timestamp required';
   if (ts < now - FIVE_MIN) return 'SMS is older than 5 minutes';
   if (ts > now + SMS_FUTURE_TOLERANCE) return 'Invalid SMS timestamp';
   return '';
+}
+
+function parseHttpsUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return null;
+    return url;
+  } catch { return null; }
+}
+function normalizedAllowedDomain(value) {
+  if (value === undefined || value === null || value === '') return '';
+  try {
+    const raw = String(value);
+    const domainUrl = new URL(raw.includes('://') ? raw : 'https://' + raw);
+    if (domainUrl.protocol !== 'https:' || !domainUrl.hostname || domainUrl.username || domainUrl.password) return null;
+    return domainUrl.hostname.toLowerCase();
+  } catch { return null; }
+}
+function isAllowedReturnUrl(value, allowedDomain) {
+  const url = parseHttpsUrl(value);
+  const allowed = normalizedAllowedDomain(allowedDomain);
+  if (!url || allowed === null) return false;
+  // An empty allowlist preserves the existing merchant API behaviour. When a
+  // merchant configures a domain lock, every return URL must match it exactly.
+  return !allowed || url.hostname.toLowerCase() === allowed;
+}
+function paymentReturnUrl(pay, user) {
+  if (user === null) return '';
+  const candidate = pay.return_url || pay.successUrl || (user && user.successUrl) || '';
+  const allowedDomain = user && user.allowedDomain !== undefined
+    ? user.allowedDomain : pay.allowedDomain;
+  if (!isAllowedReturnUrl(candidate, allowedDomain)) return '';
+  return parseHttpsUrl(candidate).toString();
 }
 
 /* ---------------- পেমেন্ট paid মার্ক করা (live_check ও autoMatch দুটোই ব্যবহার করে) ---------------- */
@@ -186,21 +232,32 @@ async function markPaid(pid, pay, txn, userId, txnKey) {
   const nonce = crypto.randomBytes(16).toString('hex');
   const secureSig = signToken(userId, pid, parseFloat(pay.amount), finalTrx, nonce);
 
-  let retUrl = /^https:\/\//i.test(pay.successUrl||'') ? pay.successUrl : '';
-  if (retUrl) {
-    const sep = retUrl.includes('?') ? '&' : '?';
-    retUrl += `${sep}payment_id=${pid}&order_id=${encodeURIComponent(pay.orderId || '')}` +
-              `&amount=${pay.amount}&trx_id=${finalTrx}&status=paid&token=${secureSig}`;
+  let retUrl = '';
+  const user = pay.userId ? await fbGet(`/users/${pay.userId}`, true) : {};
+  const allowedDomain = user && user.allowedDomain !== undefined
+    ? user.allowedDomain : pay.allowedDomain;
+  const returnUrl = user !== null && isAllowedReturnUrl(pay.successUrl, allowedDomain)
+    ? parseHttpsUrl(pay.successUrl) : null;
+  if (returnUrl) {
+    returnUrl.searchParams.set('payment_id', pid);
+    returnUrl.searchParams.set('order_id', pay.orderId || pay.order_id || '');
+    returnUrl.searchParams.set('amount', String(pay.amount));
+    returnUrl.searchParams.set('trx_id', finalTrx);
+    returnUrl.searchParams.set('status', 'paid');
+    returnUrl.searchParams.set('token', secureSig);
+    retUrl = returnUrl.toString();
   }
 
   try{
     const result=await db.ref('paylink').transaction(root=>{
       if(root===null)return;
       const p=root.payments?.[pid], t=root.txns?.[userId]?.[txnKey];
-      const ts=normalizeTs(t&&t.timestamp);
-      if(!p||!t||t.isUsed||p.status!=='pending'||p.userId!==userId||!p.createdAt||!p.expiresAt||p.expiresAt<=Date.now()||Number(t.amount)!==Number(p.amount)||t.trxId!==finalTrx)return;
+      const expiresAt=paymentExpiresAt(p), txnTrx=t&&(t.trxId||t.trx_id);
+      if(!p||!t||t.isUsed||p.status!=='pending'||p.userId!==userId||!expiresAt||expiresAt<=Date.now()||Number(t.amount)!==Number(p.amount)||txnTrx!==finalTrx)return;
+      const createdAt=paymentCreatedAt(p), ts=normalizeTs(t&&t.timestamp);
+      if(!createdAt)return;
       // Commit-এর সময়ও আবার যাচাই — old/future SMS বা expired invoice paid হবে না.
-      if(!ts||ts<p.createdAt-1000||ts>Date.now()+SMS_FUTURE_TOLERANCE||Date.now()-ts>FIVE_MIN||ts>p.expiresAt)return;
+      if(!ts||ts<createdAt-1000||ts>Date.now()+SMS_FUTURE_TOLERANCE||Date.now()-ts>FIVE_MIN||ts>expiresAt)return;
       t.isUsed=true;Object.assign(p,{status:'paid',trxId:finalTrx,token:secureSig,return_url:retUrl});return root;
     });if(!result.committed||!result.snapshot.exists())return {status:'pending'};
   }catch{return {status:'pending'}}
@@ -231,57 +288,87 @@ app.get(['/', '/health'], (req, res, next) => {
   next();
 });
 
-/* ---------------- 1. /go Link — পেমেন্ট তৈরি + redirect ---------------- */
-app.all(['/v1/go', '/go'], rl(60), async (req, res) => {
-  const apiKey = req.headers['x-api-key'] || req.query.key || req.body.key || '';
-  const user = await findByKey(apiKey);
-  if (!user) return res.status(401).json({ ok: false, error: 'Invalid API key' });
+/* ---------------- 1. Payment creation ---------------- */
+async function createPayment(user, input, defaultOrderId = '') {
+  input = input || {};
+  const amount = Number(input.amount);
+  if (!Number.isFinite(amount) || amount < 1 || amount > 100000 || Number(amount.toFixed(2)) !== amount) {
+    return { status: 400, error: 'Invalid amount' };
+  }
 
-  const amount = Number(req.query.amount || req.body.amount);
-  if (!(amount >=1 && amount<=100000 && Number(amount.toFixed(2))===amount)) return res.status(400).json({ ok: false, error: 'Invalid amount' });
-
-  const pid = 'pay_' + crypto.randomBytes(16).toString("hex");
-  const now = Date.now();
-
-  let orderId = req.query.order_id ?? req.body.order_id ?? '';
+  let orderId = input.order_id ?? defaultOrderId ?? '';
   if (typeof orderId === 'number') orderId = String(orderId);
   if (typeof orderId !== 'string' || !orderId.trim()) orderId = 'ord_' + Math.random().toString(36).substring(2, 8);
   orderId = orderId.trim();
-  if (orderId.length > 100) return res.status(400).json({ ok: false, error: 'Invalid order_id (সর্বোচ্চ ১০০ অক্ষর)' });
+  if (orderId.length > 100) return { status: 400, error: 'Invalid order_id (সর্বোচ্চ ১০০ অক্ষর)' };
 
-  let successUrl = req.query.success_url ?? req.body.success_url ?? user.successUrl ?? '';
+  let successUrl = input.success_url ?? user.successUrl ?? '';
   if (typeof successUrl !== 'string') successUrl = '';
-  if (successUrl.length > 500) return res.status(400).json({ ok: false, error: 'Invalid success_url' });
+  if (successUrl.length > 500) return { status: 400, error: 'Invalid success_url' };
 
   const requestedTemplate = String(user.template || 'classic');
   const safeTemplate = /^[a-zA-Z0-9_-]{1,50}$/.test(requestedTemplate) ? requestedTemplate : 'classic';
-
+  const pid = 'pay_' + crypto.randomBytes(16).toString('hex');
+  const now = Date.now();
   const payData = {
     id: pid,
     payment_id: pid,
     userId: user.id,
-    merchant_name: (user.name || 'Shop').slice(0, 120),
+    merchant_name: String(user.name || 'Shop').slice(0, 120),
     merchantLogo: String(user.merchantLogo || '').slice(0, 500),
     template: safeTemplate,
-    bkashNumber: user.bkashNumber || '',
-    skipTrx: !!user.skipTrx,
-    orderId: orderId,
-    amount: amount,
-    successUrl: successUrl,
+    bkashNumber: String(user.bkashNumber || ''),
+    skipTrx: user.skipTrx === true,
+    orderId,
+    amount,
+    successUrl,
     status: 'pending',
     createdAt: now,
     expiresAt: now + PAY_TTL
   };
 
-  if(!/^01[3-9]\d{8}$/.test(payData.bkashNumber))return res.status(400).json({error:'Invalid wallet'});
-  if(payData.successUrl){try{const u=new URL(payData.successUrl);if(u.protocol!=='https:'||(user.allowedDomain&&u.hostname!==user.allowedDomain))throw Error()}catch{return res.status(400).json({error:'Invalid return URL'})}}
-  if(!await fbSet(`/payments/${pid}`, payData))return res.sendStatus(503);
+  if (!/^01[3-9]\d{8}$/.test(payData.bkashNumber)) return { status: 400, error: 'Invalid wallet' };
+  if (payData.successUrl && !isAllowedReturnUrl(payData.successUrl, user.allowedDomain)) {
+    return { status: 400, error: 'Invalid return URL' };
+  }
+  if (!await fbSet(`/payments/${pid}`, payData)) return { status: 503, error: 'Database error' };
+  return { pid, payData };
+}
 
-  // Render নিজে RENDER_EXTERNAL_URL env var দেয় — SITE_URL না দিলেও ঠিক কাজ করবে
-  const siteUrl = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL ||
-                   '').replace(/\/$/, '');
-  res.writeHead(302, { Location: `${siteUrl}/pay.html?p=${encodeURIComponent(pid)}` });
+app.all(['/v1/go', '/go'], rl(60), async (req, res) => {
+  const body = req.body || {};
+  const apiKey = req.headers['x-api-key'] || req.query.key || body.key || '';
+  const user = await findByKey(apiKey);
+  if (!user) return res.status(401).json({ ok: false, error: 'Invalid API key' });
+  const result = await createPayment(user, {
+    amount: req.query.amount ?? body.amount,
+    order_id: req.query.order_id ?? body.order_id,
+    success_url: req.query.success_url ?? body.success_url
+  });
+  if (result.error) return res.status(result.status).json({ ok: false, error: result.error });
+
+  // Keep the go-link redirect same-origin. Environment variables must never
+  // turn this endpoint into an arbitrary external redirect.
+  res.writeHead(302, { Location: `/pay.html?p=${encodeURIComponent(result.pid)}` });
   res.end();
+});
+
+/* Dashboard test links use this JSON endpoint instead of writing RTDB directly. */
+app.post('/v1/payments', rl(60), async (req, res) => {
+  const body = req.body || {};
+  const user = await findByKey(req.headers['x-api-key'] || body.api_key || '');
+  if (!user) return res.status(401).json({ ok: false, error: 'Invalid API key' });
+  const result = await createPayment(user, {
+    amount: body.amount,
+    order_id: body.order_id || `TEST_${Date.now()}`,
+    success_url: body.success_url
+  });
+  if (result.error) return res.status(result.status).json({ ok: false, error: result.error });
+  res.status(201).json({
+    ok: true,
+    payment_id: result.pid,
+    checkout_url: `/pay.html?p=${encodeURIComponent(result.pid)}`
+  });
 });
 
 /* ---------------- 2. Checkout Info ---------------- */
@@ -290,7 +377,8 @@ app.get('/checkout/:id', async (req, res) => {
   const pay = await fbGet(`/payments/${pid}`);
   if (!pay || !pay.id) return res.status(404).json({ error: 'Payment not found' });
 
-  const user = pay.userId ? (await fbGet(`/users/${pay.userId}`)) || {} : {};
+  const user = pay.userId ? await fbGet(`/users/${pay.userId}`, true) : {};
+  const returnUrl = paymentReturnUrl(pay, user);
 
   res.json({
     payment_id: pay.id || pid,
@@ -298,11 +386,11 @@ app.get('/checkout/:id', async (req, res) => {
     amount: pay.amount,
     status: pay.status || 'pending',
     merchant_name: pay.merchant_name || user?.name || 'Shop',
-    template: pay.template || 'classic', merchant_logo: pay.merchantLogo || user.merchantLogo || '',
-    bkash_number: pay.bkashNumber || user.bkashNumber || '',
-    skipTrx: !!user.skipTrx || !!pay.skipTrx,
-    expires_at: pay.expiresAt || 0,
-    return_url: pay.return_url || pay.successUrl || user.successUrl || '',
+    template: pay.template || 'classic', merchant_logo: pay.merchantLogo || user?.merchantLogo || '',
+    bkash_number: pay.bkashNumber || user?.bkashNumber || '',
+    skipTrx: pay.skipTrx === true,
+    expires_at: paymentExpiresAt(pay),
+    return_url: returnUrl,
     // Checkout page-এর cancel button শুধু এই signed token দিয়ে server-side cancel করতে পারবে.
     cancel_token: signCancelToken(pay.id || pid, pay.userId || '')
   });
@@ -342,9 +430,10 @@ app.all('/checkout/:id/live_check', rl(90), async (req, res) => {
   if (!pay || !pay.id) return res.status(404).json({ error: 'ইনভয়েস পাওয়া যায়নি!' });
 
   if (pay.status === 'paid') {
+    const user = pay.userId ? await fbGet(`/users/${pay.userId}`, true) : {};
     return res.json({
       status: 'paid', amount: pay.amount, trx_id: pay.trxId,
-      token: pay.token, return_url: pay.return_url
+      token: pay.token, return_url: paymentReturnUrl(pay, user)
     });
   }
   if (pay.status === 'canceled') return res.json({ status: 'canceled' });
@@ -352,17 +441,20 @@ app.all('/checkout/:id/live_check', rl(90), async (req, res) => {
 
   const userId = pay.userId || '';
   const requiredAmount = parseFloat(pay.amount);
-  const senderFilter = String(req.body.sender_number || req.query.sender_number || '')
+  const body = req.body || {};
+  const senderFilter = String(body.sender_number || req.query.sender_number || '')
     .replace(/[^0-9]/g, '').slice(-11);
 
-  if(!pay.createdAt||!pay.expiresAt||Date.now()>=pay.expiresAt)return res.json({status:'expired'});
-  const trx=String(req.body.trx_id||req.query.trx_id||'').trim().toUpperCase();
+  const createdAt = paymentCreatedAt(pay), expiresAt = paymentExpiresAt(pay);
+  if(!createdAt||!expiresAt||Date.now()>=expiresAt)return res.json({status:'expired'});
+  const trx=String(body.trx_id||req.query.trx_id||'').trim().toUpperCase();
   const merchantTxns=(await fbGet(`/txns/${userId}`))||{};
   for(const [key,row] of Object.entries(merchantTxns)){
-    if(!row||row.isUsed||!row.trxId||Number(row.amount)!==requiredAmount)continue;
+    const rowTrx=row&&(row.trxId||row.trx_id);
+    if(!row||row.isUsed||!rowTrx||Number(row.amount)!==requiredAmount)continue;
     const ts=normalizeTs(row.timestamp);
-    if(!ts||ts<pay.createdAt-1000||ts>Date.now()+SMS_FUTURE_TOLERANCE||Date.now()-ts>FIVE_MIN||ts>pay.expiresAt)continue;
-    if(trx?trx!==row.trxId:(!pay.skipTrx||!/^01[3-9]\d{8}$/.test(senderFilter)||senderFilter!==row.sender))continue;
+    if(!ts||ts<createdAt-1000||ts>Date.now()+SMS_FUTURE_TOLERANCE||Date.now()-ts>FIVE_MIN||ts>expiresAt)continue;
+    if(trx?trx!==rowTrx:(pay.skipTrx!==true||!/^01[3-9]\d{8}$/.test(senderFilter)||senderFilter!==row.sender))continue;
     const result = await markPaid(pid, pay, row, userId, key);
     return res.json(result);
   }
@@ -410,17 +502,24 @@ app.post('/v1/webhook_sms', rl(60), async (req, res) => {
   const cleanSender=(message.match(/(?:from|sender)\s*:?\s*(?:\+?88)?(01\d{9})/i)?.[1]||sender.replace(/\D/g,'').slice(-11));
   const txnId='txn_'+cryptoHash(trxId);
   try {
-    const result = await db.ref(`paylink/txns/${user.id}/${txnId}`).transaction(old => old ? undefined : ({
-      id: txnId,
-      sender: cleanSender,
-      amount: amt,
-      trxId: trxId,
-      raw_message: message,
-      device_id: deviceIdInput,
-      mode: body.mode || 'unknown',
-      timestamp,
-      isUsed: false
-    }));
+    const result = await db.ref(`paylink/txns/${user.id}`).transaction(current => {
+      const txns = current && typeof current === 'object' ? { ...current } : {};
+      if (txns[txnId]) return;
+      if (smsId && Object.values(txns).some(row => row && row.sms_id === smsId)) return;
+      txns[txnId] = {
+        id: txnId,
+        sender: cleanSender,
+        amount: amt,
+        trxId: trxId,
+        sms_id: smsId || '',
+        raw_message: message,
+        device_id: deviceIdInput,
+        mode: body.mode || 'unknown',
+        timestamp,
+        isUsed: false
+      };
+      return txns;
+    });
     if (!result.committed) return res.json({ ok: true, message: 'Duplicate SMS already stored', parsed_amount: amt });
   } catch(e) { return res.sendStatus(503); }
 
@@ -453,7 +552,7 @@ app.get('/v1/history', rl(30), async (req, res) => {
         amount: pay.amount,
         status: pay.status || 'pending',
         trx_id: pay.trxId || null,
-        created_at: pay.createdAt || null
+        created_at: paymentCreatedAt(pay) || null
       });
     }
   }
@@ -462,7 +561,7 @@ app.get('/v1/history', rl(30), async (req, res) => {
     ok: true,
     merchant: user.name,
     total_payments: merchantPays.length,
-    history: merchantPays.reverse()
+    history: merchantPays.sort((a, b) => (b.created_at || 0) - (a.created_at || 0))
   });
 });
 

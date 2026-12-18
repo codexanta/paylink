@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PayLink Merchant Dashboard</title>
+  <title>PayLink Demo — No Real Payments</title>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="panel.css">
 
@@ -11,6 +11,10 @@
   
 </head>
 <body>
+  <div role="note" style="padding:12px 18px;background:#fff7e0;color:#6b4b00;border-bottom:1px solid #ead79a;font:600 14px/1.5 Arial,sans-serif;text-align:center">
+    <b>DEMO ONLY / ডেমো:</b> এই পৃষ্ঠায় কাল্পনিক ডেটা দেখানো হয়। আসল লগইন, রেজিস্ট্রেশন, পেমেন্ট বা ডেটা সেভ হয় না।<br>
+    <span>Demo data only — no real login, registration, payment, or data saving.</span>
+  </div>
   <!-- HOME -->
   <div id="v-home" class="wrap hidden">
     <div class="nav">
@@ -154,7 +158,7 @@
     <div class="card">
       <label>টাকার পরিমাণ (৳)</label>
       <input id="testAmt" type="number" value="150" min="1" max="25000" />
-      <button class="btn btn-rose" style="margin-top:12px" type="button" onclick="testOk.textContent='ডেমো পেমেন্ট: ৳'+testAmt.value">লিংক তৈরি করুন</button>
+      <button class="btn btn-rose" style="margin-top:12px" type="button" onclick="document.getElementById('testOk').textContent='ডেমো পেমেন্ট: ৳'+document.getElementById('testAmt').value">লিংক তৈরি করুন</button>
       <div class="ok" id="testOk"></div>
       <div class="err" id="testErr"></div>
     </div>
@@ -171,5 +175,25 @@
   </div>
 
 
-<script>function tab(n){document.querySelectorAll('aside button').forEach((b,i)=>{b.classList.toggle('active',n===i);if(n===i)document.getElementById('heading').textContent=b.textContent});document.querySelector('.stats').hidden=n!==0;document.querySelectorAll('#v-app h2').forEach((h,i)=>h.hidden=h.nextElementSibling.hidden=([5,3,4,1,2][i] !== (n||2)));window.scrollTo(0,0)}tab(0)</script><script>function copy(id){navigator.clipboard.writeText(document.getElementById(id).textContent)}who.textContent='ডেমো মার্চেন্ট';stPay.textContent='৫';stPaid.textContent='৪';merchantNameInput.value='Demo Store';payBody.innerHTML=[1250,950,400,3100,250].map((a,i)=>`<tr><td>#PL-${1024-i}</td><td>৳ ${a}</td><td><span class="badge ${i==1?'pending':'paid'}">${i==1?'অপেক্ষমাণ':'সফল'}</span></td><td>${i==1?'—':'DEMO923'+i}</td></tr>`).join('')</script></body>
+<script>
+function go(name){location.href=name==='home'?'/':name==='login'?'/merchant/login':'/merchant/register'}
+function doLogin(event){event.preventDefault();alert('ডেমোতে লগইন করা যায় না।');return false}
+function doRegister(event){event.preventDefault();alert('ডেমোতে রেজিস্টার করা যায় না।');return false}
+</script><script>function tab(n){const selected=Number.isInteger(n)?n:0;document.querySelectorAll('aside button').forEach((b,i)=>{b.classList.toggle('active',selected===i);if(selected===i)document.getElementById('heading').textContent=b.textContent});const stats=document.querySelector('.stats');if(stats)stats.hidden=selected!==0;document.querySelectorAll('#v-app h2').forEach((h,i)=>{const hide=selected===0||[5,3,4,1,2][i]!==selected;h.hidden=hide;if(h.nextElementSibling)h.nextElementSibling.hidden=hide});window.scrollTo(0,0)}tab(0)</script><script>
+async function copy(id){
+  const el=document.getElementById(id);if(!el)return;
+  const text=String(el.textContent||el.value||'').trim();
+  try{if(!navigator.clipboard)throw Error('clipboard unavailable');await navigator.clipboard.writeText(text);alert('কপি হয়েছে!')}
+  catch(e){
+    const area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.opacity='0';
+    document.body.appendChild(area);area.select();const copied=typeof document.execCommand==='function'&&document.execCommand('copy');area.remove();
+    alert(copied?'কপি হয়েছে!':'কপি করা যায়নি — লিংকটি সিলেক্ট করে কপি করুন।');
+  }
+}
+document.getElementById('who').textContent='ডেমো মার্চেন্ট';
+document.getElementById('stPay').textContent='৫';
+document.getElementById('stPaid').textContent='৪';
+document.getElementById('merchantNameInput').value='Demo Store';
+document.getElementById('payBody').innerHTML=[1250,950,400,3100,250].map((a,i)=>`<tr><td>#PL-${1024-i}</td><td>৳ ${a}</td><td><span class="badge ${i==1?'pending':'paid'}">${i==1?'অপেক্ষমাণ':'সফল'}</span></td><td>${i==1?'—':'DEMO923'+i}</td></tr>`).join('');
+</script></body>
 </html>

@@ -17,6 +17,7 @@
 <body>
 <main class="card narrow">
   <b class="brand">PayLink</b>
+  <p class="checkout-note" role="note"><b>থার্ড-পার্টি চেকআউট:</b> PayLink একটি স্বাধীন সেবা; এটি bKash-এর অফিসিয়াল পেজ নয়। মার্চেন্টের নম্বর যাচাই করুন।</p>
   <h2 id="shop">পেমেন্ট লোড হচ্ছে…</h2>
   <div id="notice" class="checkout-note"></div>
   <div id="details"></div>
@@ -31,7 +32,9 @@
 </main>
 <script>
 (() => {
-  const pid = new URLSearchParams(location.search).get('p') || new URLSearchParams(location.search).get('payment_id') || '';
+  const params = new URLSearchParams(location.search);
+  const pid = params.get('p') || params.get('payment_id') || '';
+  const forceClassic = params.get('classic') === '1';
   const checkoutUrl = '/checkout/' + encodeURIComponent(pid);
   const verify = document.getElementById('verify');
   const ref = document.getElementById('ref');
@@ -45,6 +48,25 @@
     error.textContent = text || '';
   }
 
+  function safeHttpsUrl(value) {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    try {
+      const url = new URL(value);
+      if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return null;
+      return url;
+    } catch { return null; }
+  }
+
+  function localTemplateUrl(value) {
+    if (typeof value !== 'string' || !value.trim() || !location.origin) return null;
+    try {
+      const url = new URL(value, location.origin);
+      if (url.origin !== location.origin || url.username || url.password) return null;
+      if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+      return url;
+    } catch { return null; }
+  }
+
   async function request(url, options) {
     const response = await fetch(url, options);
     const data = await response.json().catch(() => ({}));
@@ -56,9 +78,14 @@
     verify.hidden = true;
     msg.textContent = '✓ পেমেন্ট সফল';
     showError('');
-    if (data.return_url && /^https:\/\//i.test(data.return_url)) {
-      back.href = data.return_url;
+    back.hidden = true;
+    back.removeAttribute('href');
+    const returnUrl = safeHttpsUrl(data.return_url);
+    if (returnUrl) {
+      back.href = returnUrl.toString();
       back.hidden = false;
+    } else if (data.return_url) {
+      showError('ফিরতি লিংক নিরাপদ নয়, তাই মার্চেন্টের সাইটে সরাসরি ফেরা হবে না।');
     }
   }
 
@@ -108,13 +135,19 @@
 
     // RTDB template key অনুসারে safe local renderer-এ পাঠানো
     const templatePages = (window.PL_CONFIG && window.PL_CONFIG.templatePages) || { bkash_v1: '/bkashv1.html' };
-    const templatePage = templatePages[data.template];
-    if (data.template && data.template !== 'classic' && templatePage) {
-      location.replace(templatePage + '?p=' + encodeURIComponent(pid));
+    const templatePage = Object.prototype.hasOwnProperty.call(templatePages, data.template) ? templatePages[data.template] : '';
+    const templateUrl = localTemplateUrl(templatePage);
+    const bkashSenderFlow = data.template === 'bkash_v1' || data.template === 'bkashv1';
+    const needsClassic = bkashSenderFlow && data.skipTrx !== true;
+    if (!forceClassic && data.template && data.template !== 'classic' && templateUrl && !needsClassic) {
+      templateUrl.searchParams.set('p', pid);
+      location.replace(templateUrl.pathname + templateUrl.search);
       return;
     }
     if (data.template && data.template !== 'classic') {
-      document.getElementById('notice').textContent = 'এই template-এর safe renderer নেই, তাই Classic checkout ব্যবহার করা হচ্ছে।';
+      document.getElementById('notice').textContent = needsClassic
+        ? 'এই ইনভয়েসে TrxID বাধ্যতামূলক, তাই Classic checkout ব্যবহার করা হচ্ছে।'
+        : 'এই template-এর safe local renderer নেই, তাই Classic checkout ব্যবহার করা হচ্ছে।';
     }
 
     document.getElementById('shop').textContent = data.merchant_name || 'Shop';

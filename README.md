@@ -13,6 +13,9 @@ Express + Firebase Admin SDK দিয়ে frontend ও backend একই স�
   - নতুন RTDB template key যোগ করলে সেটির safe local renderer-ও repo-তে যোগ করতে হবে; না থাকলে Classic fallback হবে.
 - **৫ মিনিটের SMS security:** webhook-এ valid timestamp mandatory। Missing/invalid, ৫ মিনিটের বেশি পুরনো বা বেশি future timestamp device binding/database write-এর আগেই reject হয়। Matching ও paid transaction-এ আবার age/expiry যাচাই হয়.
 - **Checkout cancel:** `bkashv1.html` সরাসরি RTDB-তে write করে না; signed `cancel_token` দিয়ে server-side transaction-এ cancel হয়.
+- **Dashboard test links:** `POST /v1/payments` + `X-API-Key` ব্যবহার করে server-side payment তৈরি হয়; browser থেকে সরাসরি payment RTDB write হয় না.
+- **Privacy & terms:** `/privacy.html` ও `/terms.html` বাংলা policy pages; landing, merchant auth ও docs থেকে linked.
+- **Transparency & redirect safety:** bKash-style checkout-এ third-party/not-affiliated notice, clear demo labels, same-origin template/go redirects, এবং strict HTTPS/domain-locked return-URL validation.
 - Existing rate limiting, security headers, HMAC token, device binding ও Firebase rules hardening রাখা হয়েছে.
 
 ## ফাইল তালিকা
@@ -31,10 +34,13 @@ Express + Firebase Admin SDK দিয়ে frontend ও backend একই স�
 │   ├── bkashv1.html          ← safe bKash 3-step checkout
 │   ├── config.js             ← public Firebase web config + RTDB URL
 │   ├── demo.html, panel.css, docs.html, 404.html, robots.txt
+│   ├── privacy.html, terms.html       ← বাংলা privacy policy ও service terms
 ├── docs/API.md               ← developer API contract
+├── GOOGLE_REVIEW_TEMPLATE.md ← Google review draft (submit only after fixes are live)
 ├── test.cjs                  ← API flow + routing + SMS window + cancel tests
 ├── test-security.cjs         ← headers, validation, legacy paths, rate limit
-└── test-frontend.cjs         ← auth source, dynamic template and clean-route checks
+├── test-frontend.cjs         ← auth source, dynamic template and clean-route checks
+└── test-frontend-edge.cjs    ← tabs, demo, draft/save, account switch and TrxID fallback checks
 ```
 
 ## Deploy করার আগে
@@ -45,8 +51,7 @@ Express + Firebase Admin SDK দিয়ে frontend ও backend একই স�
    - `FIREBASE_SERVICE_ACCOUNT` = service account JSON (এক লাইনে)
    - `TOKEN_SECRET` = ৩২+ অক্ষরের random secret
    - `RTDB_URL` = `https://YOUR-PROJECT-default-rtdb.firebaseio.com`
-   - `SITE_URL` = public service URL (Render external URL না দিলেও চলবে)
-4. `public/config.js`-এ Firebase web config ও RTDB URL আপনার project-এর সাথে মিল করুন..server-এর `RTDB_URL` ও একই project হতে হবে.
+4. `public/config.js`-এ Firebase web config ও RTDB URL আপনার project-এর সাথে মিল করুন; `server.js`-এর `RTDB_URL` ও একই project হতে হবে.
 5. Firebase Console → Authentication → Settings → Authorized domains-এ আপনার domain যোগ করুন.
 6. Firebase Realtime Database → Rules → `firebase-rules.json` publish করুন. `paylink/templates`-এর read authenticated; admin UID placeholder নিজের UID দিয়ে বদলাতে হবে যদি template edit করতে চান.
 7. Firebase Authentication → Email/Password enable করুন.
@@ -102,10 +107,10 @@ Tests mock Firebase Admin ব্যবহার করে; real payment বা r
 
 ## নিরাপত্তা সতর্কতা
 
-- SMS ব্যাংকের official proof নয়； বড় মূল্যে official provider verification ব্যবহার করুন.
+- SMS ব্যাংকের official proof নয়; বড় মূল্যে official provider verification ব্যবহার করুন.
 - payment id ও API key secret হিসেবে রাখুন.
 - `TOKEN_SECRET` ছাড়া server fail-closedভাবে শুরু হয় না.
-- Render free service sleep করলে প্রথম request ধীর হতে পারে； `/health` monitor করুন.
+- Render free service sleep করলে প্রথম request ধীর হতে পারে; `/health` monitor করুন.
 
 ## License
 

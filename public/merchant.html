@@ -54,7 +54,9 @@
     <input id="loginPass" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
     <button class="btn btn-rose btn-full" id="loginBtn" type="submit">লগইন করুন</button>
     <p class="sub" style="text-align:center;margin-top:14px">অ্যাকাউন্ট নেই? <a href="/merchant/register">খুলুন</a></p>
-  <a class="preview" href="/demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
+  <a class="preview" href="/demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a>
+    <p class="sub" style="text-align:center;margin-top:12px"><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a></p>
+  </form>
 
   <!-- REGISTER -->
   <form id="v-register" class="card narrow hidden" onsubmit="return doRegister(event)" autocomplete="on">
@@ -71,7 +73,9 @@
     <input pattern="01[3-9][0-9]{8}" id="regBkash" name="tel" type="tel" placeholder="019XXXXXXXX" required autocomplete="tel" />
     <button class="btn btn-rose btn-full" id="regBtn" type="submit">অ্যাকাউন্ট তৈরি করুন</button>
     <p class="sub" style="text-align:center;margin-top:14px">আগেই অ্যাকাউন্ট আছে? <a href="/merchant/login">লগইন</a></p>
-  <a class="preview" href="/demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
+  <a class="preview" href="/demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a>
+    <p class="sub" style="text-align:center;margin-top:12px"><a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a></p>
+  </form>
 
   <!-- APP / DASHBOARD -->
   <div id="v-app" class="wrap hidden">
@@ -88,7 +92,7 @@
       <span style="font-size:14px;font-weight:600">⚠️ আপনার ইমেইল এখনো যাচাই হয়নি — অ্যাকাউন্ট নিরাপত্তার জন্য ইমেইলে আসা লিংকে ক্লিক করুন।</span>
       <span style="display:flex;gap:8px;flex-shrink:0">
         <button class="btn btn-rose" type="button" onclick="sendVerify()">লিংক পাঠান</button>
-        <button class="btn btn-ghost" type="button" onclick="sessionStorage.setItem('pl_vb_hide','1');verifyBanner.style.display='none'">✕</button>
+        <button class="btn btn-ghost" type="button" onclick="sessionStorage.setItem('pl_vb_hide','1');document.getElementById('verifyBanner').style.display='none'">✕</button>
       </span>
     </div>
 
@@ -101,22 +105,22 @@
     <h2>মার্চেন্ট প্রোফাইল ও ওয়ালেট সেটিংস</h2>
     <div class="card">
       <label>ওয়েবসাইট/ব্যবসার নাম (Merchant Name)</label>
-      <input id="merchantNameInput" placeholder="Global Service" />
+      <input id="merchantNameInput" placeholder="Global Service" autocomplete="organization" maxlength="120" />
 
       <label>টাকা গ্রহণ করার নাম্বার (bKash/Nagad Number)</label>
-      <input id="bkash" placeholder="019XXXXXXXX" />
+      <input id="bkash" type="tel" inputmode="numeric" placeholder="019XXXXXXXX" autocomplete="tel" maxlength="11" />
 
       <label>লোগো ইমেজ লিংক (Logo URL)</label>
-      <input id="merchantLogo" placeholder="https://example.com/logo.png" />
+      <input id="merchantLogo" type="url" inputmode="url" placeholder="https://example.com/logo.png" autocomplete="url" maxlength="500" spellcheck="false" />
 
       <label>সাকসেস URL (Success/Return URL)</label>
-      <input id="merchantSuccessUrl" placeholder="https://yourwebsite.com/recharge.php" />
+      <input id="merchantSuccessUrl" type="url" inputmode="url" placeholder="https://yourwebsite.com/recharge.php" autocomplete="url" maxlength="500" spellcheck="false" />
 
       <label>অনুমোদিত ডোমেইন (Domain Whitelisting / Lock)</label>
-      <input id="merchantDomain" placeholder="myshop.com" />
+      <input id="merchantDomain" placeholder="myshop.com" autocomplete="off" maxlength="200" spellcheck="false" />
 
       <label>ওয়েব হুক URL (IPN URL - পেমেন্ট নোটিফিকেশনের জন্য)</label>
-      <input id="merchantWebhook" placeholder="https://myshop.com/ipn_listener.php" />
+      <input id="merchantWebhook" type="url" inputmode="url" placeholder="https://myshop.com/ipn_listener.php" autocomplete="url" maxlength="500" spellcheck="false" />
 
       <label>চেকআউট পেজ টেমপ্লেট</label>
       <select id="selTemplate">
@@ -129,7 +133,7 @@
         <span style="font-size:13px;font-weight:600">TrxID স্কিপ করুন (শুধু মোবাইল নাম্বার দিয়ে অটো-রিচার্জ)</span>
       </label>
 
-      <button class="btn btn-rose" style="margin-top:14px" type="button" onclick="saveShopSettings()">সেভ করুন</button>
+      <button id="saveShopBtn" class="btn btn-rose" style="margin-top:14px" type="button" onclick="saveShopSettings()">সেভ করুন</button>
       <div class="ok" id="shopOk"></div>
     </div>
 
@@ -203,12 +207,59 @@
 <script>
 const RTDB = (window.PL_CONFIG && window.PL_CONFIG.rtdb) || "";
 
+// Do not let a background auth/route refresh overwrite text being pasted or edited.
+const profileControls = ["merchantNameInput", "bkash", "merchantLogo", "merchantSuccessUrl", "merchantDomain", "merchantWebhook", "selTemplate", "skipTrx"];
+const profileDirty = new Set();
+let dashLoadVersion = 0;
+let profileOwnerUid = null;
+function markProfileDirty(id){ profileDirty.add(id); }
+function prepareProfileOwner(uid){
+  if (profileOwnerUid === uid) return;
+  profileOwnerUid = uid;
+  profileDirty.clear();
+  // Never show one account's draft while the next account is loading.
+  for (const id of profileControls) {
+    const control = document.getElementById(id);
+    if (!control) continue;
+    if (id === "skipTrx") control.checked = true;
+    else if (id === "selTemplate") control.value = "classic";
+    else control.value = "";
+  }
+}
+for (const id of profileControls) {
+  const control = document.getElementById(id);
+  if (control && typeof control.addEventListener === "function") {
+    control.addEventListener("input", () => markProfileDirty(id));
+    control.addEventListener("change", () => markProfileDirty(id));
+  }
+}
+function setProfileValue(id, value){
+  if (profileDirty.has(id)) return;
+  const control = document.getElementById(id);
+  if (control) control.value = value || "";
+}
+
 // Firebase Auth-ই একমাত্র identity source; localStorage থেকে uid নেওয়া হবে না.
 function myUid(){ return (window.fbAuth && window.fbAuth.currentUser && window.fbAuth.currentUser.uid) || ""; }
-function copy(id){
+async function copy(id){
   const el = document.getElementById(id);
-  navigator.clipboard.writeText(el.innerText || el.value);
-  alert("কপি হয়েছে!");
+  if (!el) return;
+  const text = String(el.innerText || el.value || el.textContent || "").trim();
+  try {
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") throw Error("clipboard unavailable");
+    await navigator.clipboard.writeText(text);
+    alert("কপি হয়েছে!");
+  } catch (e) {
+    // Clipboard API can be unavailable on HTTP or when permission is denied.
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed"; area.style.opacity = "0";
+    document.body.appendChild(area); area.select();
+    const copied = typeof document.execCommand === "function" && document.execCommand("copy");
+    area.remove();
+    alert(copied ? "কপি হয়েছে!" : "কপি করা যায়নি — লিংকটি সিলেক্ট করে কপি করুন।");
+  }
 }
 function showErr(id, m){ const e = document.getElementById(id); e.textContent = m || ""; e.classList.toggle("show", !!m); }
 
@@ -286,32 +337,42 @@ async function logout(){
     if (auth) await window.fbSignOut(auth);
   } finally {
     localStorage.removeItem("pl_uid"); // পুরনো key পরিষ্কার, authentication নয়
+    profileOwnerUid = null;
+    profileDirty.clear();
     navigate("/merchant/login", true);
   }
 }
 
-function esc(x){const a=document.createElement("span");a.textContent=x;return a.innerHTML}
+function esc(x){const a=document.createElement("span");a.textContent=String(x ?? "");return a.innerHTML}
 window.onunhandledrejection = e => {
   const box = document.getElementById("shopOk");
   if (box) box.textContent = "";
   alert(e.reason?.message || "আবার চেষ্টা করুন");
 };
-async function loadTemplateOptions(selected){
+async function loadTemplateOptions(selected, loadVersion){
   const select = document.getElementById("selTemplate");
   const defaults = [["classic", "Template 1 (Classic / সাধারণ)"], ["bkash_v1", "Template 2 (bKash Gateway / ৩-স্টেপ)"]];
   let entries = defaults;
   try {
     // RTDB paylink/templates folder থেকে live list; raw HTML কখনও সরাসরি execute করা হয় না
     const templates = await rtdb("/templates") || {};
+    if (loadVersion !== undefined && loadVersion !== dashLoadVersion) return;
     const liveEntries = templates && typeof templates === "object" ? Object.entries(templates).filter(([key, value]) =>
       /^[a-zA-Z0-9_-]{1,50}$/.test(key) && (typeof value === "string" || (value && typeof value === "object"))
     ) : [];
-    if (liveEntries.length) entries = liveEntries;
+    if (liveEntries.length) {
+      const byKey = new Map(defaults);
+      for (const entry of liveEntries) byKey.set(entry[0], entry[1]);
+      entries = [...byKey.entries()];
+    }
   } catch(e) {
     // RTDB unavailable হলেও classic/bkash_v1 ব্যবহারযোগ্য থাকবে
   }
+  if (loadVersion !== undefined && loadVersion !== dashLoadVersion) return;
+  const dirtyTemplateValue = select.value;
   const labels = { classic: "Template 1 (Classic / সাধারণ)", bkash_v1: "Template 2 (bKash Gateway / ৩-স্টেপ)" };
   const safeKeys = Object.keys((window.PL_CONFIG && window.PL_CONFIG.templatePages) || {});
+  if (loadVersion !== undefined && loadVersion !== dashLoadVersion) return;
   select.replaceChildren();
   for (const [key, value] of entries) {
     const option = document.createElement("option");
@@ -320,7 +381,7 @@ async function loadTemplateOptions(selected){
     option.textContent = label + (safeKeys.includes(key) ? "" : " — Classic fallback");
     select.appendChild(option);
   }
-  const wanted = selected || "classic";
+  const wanted = profileDirty.has("selTemplate") ? dirtyTemplateValue : (selected || "classic");
   if (![...select.options].some(option => option.value === wanted)) {
     const option = document.createElement("option");
     option.value = wanted; option.textContent = wanted; select.appendChild(option);
@@ -329,26 +390,31 @@ async function loadTemplateOptions(selected){
 }
 
 async function loadDash(){
+  const loadVersion = ++dashLoadVersion;
   // Firebase auth state থেকেই আসল uid নিশ্চিত করা
   const auth = await plAuth();
+  if (loadVersion !== dashLoadVersion) return;
   const realUid = auth && auth.currentUser && auth.currentUser.uid;
   if (!realUid) { localStorage.removeItem("pl_uid"); navigate("/merchant/login", true); return; }
   const uid = realUid;
+  prepareProfileOwner(uid);
   const user = await rtdb(`/users/${uid}`) || {};
+  if (loadVersion !== dashLoadVersion) return;
   document.getElementById("who").textContent = user.name || user.email || "";
 
   // ইমেইল যাচাই banner (নিরাপত্তা)
   const vb = document.getElementById("verifyBanner");
   vb.style.display = (auth.currentUser && !auth.currentUser.emailVerified && !sessionStorage.getItem("pl_vb_hide")) ? "flex" : "none";
 
-  document.getElementById("merchantNameInput").value = user.name || "";
-  document.getElementById("bkash").value = user.bkashNumber || "";
-  document.getElementById("merchantLogo").value = user.merchantLogo || "";
-  document.getElementById("merchantSuccessUrl").value = user.successUrl || "";
-  document.getElementById("merchantDomain").value = user.allowedDomain || "";
-  document.getElementById("merchantWebhook").value = user.webhookUrl || "";
-  await loadTemplateOptions(user.template || "classic");
-  document.getElementById("skipTrx").checked = user.skipTrx !== false;
+  setProfileValue("merchantNameInput", user.name || "");
+  setProfileValue("bkash", user.bkashNumber || "");
+  setProfileValue("merchantLogo", user.merchantLogo || "");
+  setProfileValue("merchantSuccessUrl", user.successUrl || "");
+  setProfileValue("merchantDomain", user.allowedDomain || "");
+  setProfileValue("merchantWebhook", user.webhookUrl || "");
+  await loadTemplateOptions(user.template || "classic", loadVersion);
+  if (loadVersion !== dashLoadVersion) return;
+  if (!profileDirty.has("skipTrx")) document.getElementById("skipTrx").checked = user.skipTrx === true;
 
   // সরাসরি রেন্ডার লাইভ ব্যাকএন্ড ডোমেইন (config.js থেকে)
   const renderBackendUrl = (window.PL_CONFIG && window.PL_CONFIG.directBase) || location.origin;
@@ -367,7 +433,8 @@ async function loadDash(){
 
   // equalTo অবশ্যই JSON-quoted হতে হয় (%22uid%22) — না হলে Firebase 400 দেয়
   const allPay = await rtdb(`/payments?orderBy=${encodeURIComponent('"userId"')}&equalTo=${encodeURIComponent(JSON.stringify(uid))}`) || {};
-  const pays = Object.values(allPay).filter(p => p.userId === uid).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  if (loadVersion !== dashLoadVersion) return;
+  const pays = Object.values(allPay).filter(p => p && p.userId === uid).sort((a,b)=>((b.createdAt||b.created_at||0)-(a.createdAt||a.created_at||0)));
   document.getElementById("stPay").textContent = pays.length;
   document.getElementById("stPaid").textContent = pays.filter(p => p.status === 'paid').length;
 
@@ -400,53 +467,128 @@ async function sendVerify(){
   catch(e){ alert("পাঠানো যায়নি: " + (e.message||e)); }
 }
 
+function validHttpsUrl(value){
+  if (!value) return true;
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" && !!u.hostname && !u.username && !u.password;
+  } catch (e) { return false; }
+}
+function normalizeAllowedDomain(value){
+  if (!value) return "";
+  try {
+    const raw = String(value).trim();
+    const u = new URL(raw.includes("://") ? raw : "https://" + raw);
+    if (u.protocol !== "https:" || !u.hostname || u.username || u.password) return null;
+    return u.hostname.toLowerCase();
+  } catch (e) { return null; }
+}
+function returnUrlMatchesDomain(value, domain){
+  if (!value) return true;
+  if (!domain) return validHttpsUrl(value);
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" && !!u.hostname && !u.username && !u.password &&
+      u.hostname.toLowerCase() === domain;
+  } catch (e) { return false; }
+}
 async function saveShopSettings() {
-  shopOk.textContent = "সেভ হচ্ছে...";
+  const shopOk = document.getElementById("shopOk");
+  const button = document.getElementById("saveShopBtn");
   const uid = myUid();
   if (!uid) { shopOk.textContent = "আবার লগইন করুন"; return; }
-  const name = document.getElementById("merchantNameInput").value.trim();
-  const bkashNumber = bkash.value.trim();
-  const merchantLogo = document.getElementById("merchantLogo").value.trim();
-  const successUrl = document.getElementById("merchantSuccessUrl").value.trim();
-  const allowedDomain = document.getElementById("merchantDomain").value.trim();
-  const webhookUrl = document.getElementById("merchantWebhook").value.trim();
-  const template = document.getElementById("selTemplate").value;
-  const skipTrx = document.getElementById("skipTrx").checked;
-
-  if(!/^01[3-9]\d{8}$/.test(bkashNumber)||[merchantLogo,successUrl,webhookUrl].some(v=>v&&!/^https:\/\//i.test(v)))return shopOk.textContent="নম্বর ও HTTPS লিংক যাচাই করুন";
-  if(!/^[a-zA-Z0-9_-]{1,50}$/.test(template))return shopOk.textContent="টেমপ্লেট নাম যাচাই করুন";
-  await rtdb(`/users/${uid}`, "PATCH", { name, bkashNumber, merchantLogo, successUrl, allowedDomain, webhookUrl, template, skipTrx });
-  shopOk.textContent = "✓ সেটিংস সফলভাবে সংরক্ষিত হয়েছে!";
-  setTimeout(() => shopOk.textContent = "", 3000);
-  loadDash();
+  const submitted = {
+    name: document.getElementById("merchantNameInput").value.trim(),
+    bkashNumber: document.getElementById("bkash").value.trim(),
+    merchantLogo: document.getElementById("merchantLogo").value.trim(),
+    successUrl: document.getElementById("merchantSuccessUrl").value.trim(),
+    allowedDomain: document.getElementById("merchantDomain").value.trim(),
+    webhookUrl: document.getElementById("merchantWebhook").value.trim(),
+    template: document.getElementById("selTemplate").value,
+    skipTrx: document.getElementById("skipTrx").checked
+  };
+  const settings = { ...submitted };
+  const domain = normalizeAllowedDomain(submitted.allowedDomain);
+  if (domain !== null && !returnUrlMatchesDomain(settings.successUrl, domain)) {
+    shopOk.style.color = "#b12952";
+    shopOk.textContent = "সাকসেস URL-এর ডোমেইন অনুমোদিত ডোমেইনের সাথে মিলতে হবে";
+    return;
+  }
+  if (!/^01[3-9]\d{8}$/.test(settings.bkashNumber) ||
+      ![settings.merchantLogo, settings.successUrl, settings.webhookUrl].every(validHttpsUrl) ||
+      domain === null || settings.name.length > 120 ||
+      ![settings.merchantLogo, settings.successUrl, settings.webhookUrl].every(v => v.length <= 500) ||
+      !/^[a-zA-Z0-9_-]{1,50}$/.test(settings.template)) {
+    shopOk.style.color = "#b12952";
+    shopOk.textContent = "নম্বর ও HTTPS লিংক/domain যাচাই করুন";
+    return;
+  }
+  settings.allowedDomain = domain;
+  if (button) button.disabled = true;
+  dashLoadVersion++;
+  shopOk.style.color = "#07805d";
+  shopOk.textContent = "সেভ হচ্ছে...";
+  try {
+    await rtdb(`/users/${uid}`, "PATCH", settings);
+    if (myUid() !== uid) return;
+    dashLoadVersion++;
+    // Clear dirty flags only for values that have not changed during the save.
+    const ids = { name:"merchantNameInput", bkashNumber:"bkash", merchantLogo:"merchantLogo", successUrl:"merchantSuccessUrl", allowedDomain:"merchantDomain", webhookUrl:"merchantWebhook", template:"selTemplate", skipTrx:"skipTrx" };
+    for (const [key, id] of Object.entries(ids)) {
+      const control = document.getElementById(id);
+      const current = key === "skipTrx" ? control.checked : control.value.trim();
+      // Compare with the raw submitted value, not the normalized domain.
+      if (current === submitted[key]) {
+        profileDirty.delete(id);
+        if (key === "allowedDomain") control.value = settings.allowedDomain;
+        else if (key !== "skipTrx") control.value = settings[key];
+      }
+    }
+    document.getElementById("who").textContent = settings.name || (window.fbAuth.currentUser && window.fbAuth.currentUser.email) || "";
+    shopOk.textContent = "✓ সেটিংস সফলভাবে সংরক্ষিত হয়েছে!";
+  } catch (e) {
+    shopOk.style.color = "#b12952";
+    shopOk.textContent = "সংরক্ষণ ব্যর্থ: " + (e.message || e);
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 async function testPay(){
-  showErr("testErr",""); 
-  document.getElementById("testOk").textContent = "";
+  showErr("testErr", "");
+  const ok = document.getElementById("testOk");
+  ok.textContent = "";
+  const button = document.querySelector("#v-app button[onclick='testPay()']");
   const amount = Number(document.getElementById("testAmt").value);
-  if(!Number.isInteger(amount)||amount>25000 || amount < 1) return showErr("testErr", "সঠিক টাকার পরিমাণ দিন");
+  if (!Number.isInteger(amount) || amount > 25000 || amount < 1) return showErr("testErr", "সঠিক টাকার পরিমাণ দিন");
   const uid = myUid();
   if (!uid) return showErr("testErr", "আবার লগইন করুন");
-  const user = await rtdb(`/users/${uid}`) || {};
-  if(!/^01[3-9]\d{8}$/.test(user.bkashNumber))return showErr("testErr","সঠিক ওয়ালেট নম্বর সেট করুন"); const pid="pay_"+crypto.randomUUID();
-
-  const payData = {
-    id: pid, payment_id: pid, userId: uid,
-    merchant_name: user.name || "Shop",
-    bkashNumber: user.bkashNumber || "",
-    skipTrx: user.skipTrx !== false,
-    template: /^[a-zA-Z0-9_-]{1,50}$/.test(user.template || "") ? user.template : "classic",
-    merchantLogo: user.merchantLogo || "",
-    orderId: "TEST_" + Date.now(),
-    amount: amount,
-    successUrl: user.successUrl || "",
-    status: "pending", createdAt: Date.now(), expiresAt: Date.now() + 300000
-  };
-  await rtdb(`/payments/${pid}`, "PUT", payData);
-  const checkoutUrl = location.origin + "/pay.html?p=" + encodeURIComponent(pid);
-  document.getElementById("testOk").innerHTML = `✓ লিংক তৈরি হয়েছে: <a href="${checkoutUrl}" target="_blank" style="color:var(--lime);text-decoration:underline">পেমেন্ট পেজ খুলুন</a>`;
-  loadDash();
+  if (button) button.disabled = true;
+  try {
+    const user = await rtdb(`/users/${uid}`) || {};
+    if (!user.pkKey) throw Error("API key পাওয়া যায়নি — রিজেনারেট করুন");
+    const response = await fetch("/v1/payments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-Key": user.pkKey },
+      body: JSON.stringify({ amount, order_id: `TEST_${Date.now()}` })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw Error(data.error || "লিংক তৈরি করা যায়নি");
+    const pid = data.payment_id;
+    if (typeof pid !== "string" || !/^[\w-]{1,90}$/.test(pid)) throw Error("সার্ভার থেকে অবৈধ payment id পাওয়া গেছে");
+    const checkoutUrl = location.origin + "/pay.html?p=" + encodeURIComponent(pid);
+    const link = document.createElement("a");
+    link.href = checkoutUrl; link.target = "_blank"; link.rel = "noopener";
+    link.style.color = "var(--lime)"; link.style.textDecoration = "underline";
+    link.textContent = "পেমেন্ট পেজ খুলুন";
+    ok.textContent = "✓ লিংক তৈরি হয়েছে: ";
+    ok.appendChild(link);
+    await loadDash().catch(() => {});
+  } catch (e) {
+    showErr("testErr", e.message || "লিংক তৈরি করা যায়নি");
+  } finally {
+    if (button) button.disabled = false;
+  }
 }
 
 function routeFor(name){
@@ -472,28 +614,31 @@ function go(name){
   navigate(routeFor(name));
 }
 let renderVersion = 0;
-async function render(){
-  const version = ++renderVersion;
-  const auth = await plAuth();
-  if (version !== renderVersion) return;
-  if (!auth) {
-    document.getElementById("v-login").classList.remove("hidden");
-    showErr("loginErr", "Firebase লোড হয়নি — পেজ রিলোড করুন");
-    return;
-  }
-  const authed = !!auth.currentUser;
-  let route = requestedRoute();
-  if (authed && (route === "/merchant/login" || route === "/merchant/register")) route = "/merchant/dashboard";
-  if (!authed && route === "/merchant/dashboard") route = "/merchant/login";
-
-  // Address bar থেকে #login/#register/#app মুছে clean URL রাখব
-  if (location.pathname + location.hash !== route) history.replaceState({}, "", route);
-  const view = route === "/merchant/dashboard" ? "app" : route === "/merchant/register" ? "register" : "login";
+function showView(view){
   ["home", "login", "register", "app"].forEach(name =>
     document.getElementById("v-" + name).classList.toggle("hidden", name !== view)
   );
+}
+async function render(){
+  const version = ++renderVersion;
+  dashLoadVersion++; // invalidate any older dashboard response
+  const auth = await plAuth();
+  if (version !== renderVersion) return;
+  const authed = !!(auth && auth.currentUser);
+  if (!authed) { profileOwnerUid = null; profileDirty.clear(); }
+  let route = requestedRoute();
+  if (authed && (route === "/merchant/login" || route === "/merchant/register")) route = "/merchant/dashboard";
+  if (!authed && route === "/merchant/dashboard") route = "/merchant/login";
+  if (location.pathname + location.hash !== route) history.replaceState({}, "", route);
+  const view = route === "/merchant/dashboard" ? "app" : route === "/merchant/register" ? "register" : "login";
+  showView(view);
+  if (!auth) {
+    if (view === "login") showErr("loginErr", "Firebase লোড হয়নি — পেজ রিলোড করুন");
+    return;
+  }
   if (view === "app") await loadDash();
 }
+
 window.addEventListener("popstate", render);
 window.addEventListener("hashchange", render);
 let authStarted = false;
@@ -509,5 +654,5 @@ async function initAuth(){
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAuth);
 else initAuth();
 </script>
-<script>function tab(n){document.querySelectorAll('aside button').forEach((b,i)=>{b.classList.toggle('active',n===i);if(n===i)document.getElementById('heading').textContent=b.textContent});document.querySelector('.stats').hidden=n!==0;document.querySelectorAll('#v-app h2').forEach((h,i)=>h.hidden=h.nextElementSibling.hidden=([5,3,4,1,2][i] !== (n||2)));window.scrollTo(0,0)}tab(0)</script></body>
+<script>function tab(n){const selected=Number.isInteger(n)?n:0;document.querySelectorAll('aside button').forEach((b,i)=>{b.classList.toggle('active',selected===i);if(selected===i)document.getElementById('heading').textContent=b.textContent});const stats=document.querySelector('.stats');if(stats)stats.hidden=selected!==0;document.querySelectorAll('#v-app h2').forEach((h,i)=>{const hide=selected===0||[5,3,4,1,2][i]!==selected;h.hidden=hide;if(h.nextElementSibling)h.nextElementSibling.hidden=hide});window.scrollTo(0,0)}tab(0)</script></body>
 </html>

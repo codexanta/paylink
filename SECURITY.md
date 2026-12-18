@@ -26,6 +26,15 @@
 - Render free tier-এ single instance — rate limit in-memory।
 - আপনার Firebase project, service account key ও Render env-এর নিরাপত্তা আপনার দায়িত্ব (key কখনো commit করবেন না)।
 
+## Google “dangerous site” warning
+
+Code change বা Privacy Policy/Terms page যোগ করলে Google-এর warning নিজে সরে যায় না। Warning-এর exact category/example URL জানতে Google Search Console → **Security & Manual actions → Security issues** দেখুন। Malware, phishing/deceptive content, unsafe redirect বা third-party script থাকলে আগে those issue fix করুন, তারপর clean build deploy করে Google review request করুন।
+
+- Domain/URL status: https://transparencyreport.google.com/safe-browsing/search
+- Search Console: https://search.google.com/search-console/about
+- নতুন domain বা আলাদা hosting link warning আবার আসতে পারে; Google review/propagation সময় নিতে পারে।
+- Warning page bypass করার পরামর্শ দেওয়া হয় না।
+
 ## নিরাপত্তা সংক্রান্ত প্রশ্ন
 
 `docs/API.md`-এর "Developer নিরাপত্তা নিয়ম" অংশ দেখুন।

@@ -1,105 +1,15 @@
-<!doctype html>
-<html lang="bn">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="robots" content="noindex,nofollow">
-  <title>bKash Payment Gateway</title>
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root{--bkash:#e2136e;--bg:#525659;--cyan:#00b69b;--ink:#0b2239}
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{background:var(--bg);display:flex;justify-content:center;align-items:center;min-height:100vh;padding:15px;font-family:'Hind Siliguri','Inter',sans-serif}
-    button,input{font:inherit}
-    button{cursor:pointer}
-    .wrapper{width:100%;max-width:390px;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 10px 30px #0003;position:relative;min-height:480px}
-    .view{display:none}.view.active{display:block}
-    .header-top{display:flex;justify-content:space-between;align-items:center;padding:16px 20px 0}
-    .close-btn{width:32px;height:32px;background:#ffe6ee;border:0;border-radius:50%;color:var(--bkash);font-weight:700}
-    .brand-section{text-align:center;padding:10px 20px}
-    .brand-logo{width:50px;height:50px;object-fit:contain}
-    .bkash-mark{display:inline-block;color:var(--bkash);font:800 22px Inter,Arial,sans-serif;letter-spacing:-1px}
-    .brand-title{font-size:20px;font-weight:700;color:var(--ink);margin-top:6px}
-    .banner-bar{background:var(--bkash);color:#fff;border-radius:30px;padding:12px;margin:0 16px 16px;text-align:center;font-weight:600}
-    .methods-grid{display:flex;padding:0 16px 80px}
-    .method-card{position:relative;border:2px solid var(--bkash);background:#fff8fa;border-radius:14px;padding:16px 24px;text-align:center;width:150px}
-    .method-badge{position:absolute;top:-10px;right:8px;background:var(--cyan);color:#fff;border-radius:20px;padding:2px 7px;font-size:9px}
-    .bottom-pay-btn{position:absolute;bottom:0;left:0;background:var(--bkash);color:#fff;border:0;padding:16px;font-size:18px;font-weight:700;width:100%}
-    .bk-header{display:flex;align-items:center;padding:18px 24px}.bk-header .close-btn{margin-left:auto}
-    .merchant-info-row{display:flex;align-items:center;justify-content:space-between;padding:10px 24px 18px;border-bottom:1px solid #f1f1f1}
-    .merchant-left{display:flex;align-items:center;gap:10px}.merchant-left img{width:44px;height:44px;border-radius:50%;object-fit:cover}
-    .merchant-name{font-weight:700;color:var(--ink)}.inv-no{font-size:12px;color:#718096}
-    .amount-display{font-size:20px;font-weight:700;color:var(--ink)}
-    .bk-magenta-body{background:var(--bkash);padding:30px 20px 24px;color:#fff;text-align:center}
-    .bk-magenta-body h3{font-size:16px;margin-bottom:14px}
-    .bk-input-box{width:100%;padding:13px 16px;border:0;border-radius:8px;text-align:center;font-weight:600;color:#2d3748;outline:none}
-    .bk-terms{font-size:12px;margin-top:14px;opacity:.95}
-    .bk-actions-footer{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:24px 20px 10px}
-    .bk-btn{padding:12px;border:0;border-radius:8px;font-weight:700}.btn-cancel{background:#fff;border:1px solid #cbd5e0;color:#4a5568}
-    .btn-confirm{background:#cbd5e1;color:#64748b}.btn-confirm.active{background:var(--bkash);color:#fff}
-    .bk-helpline{text-align:center;padding:16px;color:var(--bkash);font-weight:700}
-    .top-strip-bkash{display:flex;align-items:center;justify-content:space-between;background:var(--bkash);color:#fff;padding:14px 20px}
-    .top-strip-bkash button{background:none;border:0;color:#fff;font-size:20px}
-    .guide-body{padding:20px 18px}.number-dashed-card{border:1.5px dashed #cbd5e1;border-radius:12px;padding:16px;text-align:center;margin-bottom:16px}
-    .personal-label{font-size:11px;color:#64748b;font-weight:700;letter-spacing:.8px}.target-phone{font-size:26px;color:var(--bkash);font-weight:800;margin:4px 0 10px}
-    .copy-btn{border:0;border-radius:6px;background:#e2e8f0;color:#334155;padding:7px 18px}
-    .instruction-item{display:flex;gap:12px;margin-bottom:14px;line-height:1.5}.step-circle{display:grid;place-items:center;flex:0 0 24px;height:24px;border-radius:50%;background:var(--bkash);color:#fff;font-size:12px}
-    .status-check-box{background:#f0f7ff;border-radius:12px;padding:20px 16px;text-align:center;margin-top:20px}
-    .pulse-status{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--bkash)}
-    .pulse-dot{width:10px;height:10px;border-radius:50%;background:var(--bkash);animation:blink 1.2s infinite}
-    @keyframes blink{50%{opacity:.25}}
-    .timer{font-size:26px;font-weight:800;color:var(--ink);margin:8px 0 14px}.btn-try-again{border:0;border-radius:6px;background:var(--bkash);color:#fff;padding:10px 30px}
-    .btn-try-again:disabled{background:#94a3b8}.cancel-view,.paid-view{text-align:center;padding:60px 24px}
-    .status-icon{font-size:42px}.status-title{font-size:22px;margin:14px 0 8px}.status-text{color:#64748b;line-height:1.6;margin-bottom:20px}
-    .status-title,.status-text{overflow-wrap:anywhere}.error-text{color:#b12952;font-size:13px;margin-top:12px;min-height:18px}
-    @media(max-width:420px){.wrapper{min-height:460px}.guide-body{padding:16px 12px}}
-  </style>
-</head>
-<body>
-<div class="wrapper">
-  <section id="step-1" class="view active">
-    <div class="header-top"><span class="bkash-mark">bKash</span><button class="close-btn" type="button" onclick="cancelPayment()" aria-label="Close">✕</button></div>
-    <div class="brand-section"><img id="customLogoImg2" class="brand-logo" alt="" hidden><div class="brand-title" id="m-name">Shop</div></div>
-    <div class="banner-bar">Mobile Banking</div>
-    <div class="methods-grid"><div class="method-card selected"><span class="method-badge">PERSONAL</span><span class="bkash-mark">bKash</span></div></div>
-    <button class="bottom-pay-btn" type="button" onclick="goToStep(2)">PAY ৳<span class="render-amt">0</span></button>
-  </section>
-
-  <section id="step-2" class="view">
-    <div class="bk-header"><span class="bkash-mark">bKash</span><button class="close-btn" type="button" onclick="cancelPayment()" aria-label="Close">✕</button></div>
-    <div class="merchant-info-row">
-      <div class="merchant-left"><img id="customLogoImg3" alt="" hidden><div><div class="merchant-name" id="m-name-2">Shop</div><div class="inv-no">Inv No: <span id="m-inv">...</span></div></div></div>
-      <div class="amount-display">৳<span class="render-amt">0</span></div>
-    </div>
-    <div class="bk-magenta-body"><h3>Your bKash Account Number</h3><input type="tel" id="senderNumberInput" class="bk-input-box" placeholder="e.g 01XXXXXXXXX" maxlength="11" inputmode="numeric" oninput="validateNumber(this)"><div class="bk-terms">Confirm and proceed, terms &amp; conditions</div></div>
-    <div class="bk-actions-footer"><button class="bk-btn btn-cancel" type="button" onclick="cancelPayment()">CANCEL</button><button id="confirmBtn" class="bk-btn btn-confirm" type="button" onclick="startSendingMoney()">CONFIRM</button></div>
-    <div class="bk-helpline">📞 16247</div>
-    <div id="formError" class="error-text" role="alert"></div>
-  </section>
-
-  <section id="step-3" class="view">
-    <div class="top-strip-bkash"><span class="bkash-mark" style="color:#fff">bKash</span><button type="button" onclick="cancelPayment()" aria-label="Close">✕</button></div>
-    <div class="guide-body">
-      <div class="number-dashed-card"><div class="personal-label">PERSONAL NUMBER</div><div class="target-phone" id="targetPhone">019XXXXXXXX</div><button class="copy-btn" type="button" onclick="copyNumber()">Copy Number</button></div>
-      <div class="instruction-item"><span class="step-circle">১</span><div>উপরের পার্সোনাল অ্যাকাউন্ট নম্বরটি কপি করুন।</div></div>
-      <div class="instruction-item"><span class="step-circle">২</span><div>আপনার bKash অ্যাপ থেকে <b>'সেন্ড মানি'</b> অপশনে যান।</div></div>
-      <div class="instruction-item"><span class="step-circle">৩</span><div>একাউন্ট নম্বর পেস্ট করে ঠিক <b>৳<span class="render-amt">0</span></b> টাকা পাঠান।</div></div>
-      <div class="status-check-box"><div class="pulse-status"><span class="pulse-dot"></span><span id="checkingText">Checking Payment...</span></div><div id="countdown" class="timer">05:00</div><button id="tryAgainBtn" class="btn-try-again" type="button" onclick="manualRecheck()">Try Again</button></div>
-      <div id="pollError" class="error-text" role="alert"></div>
-    </div>
-  </section>
-
-  <section id="step-cancel" class="view cancel-view">
-    <div class="status-icon">✕</div><h2 class="status-title" id="cancelTitle">পেমেন্ট বাতিল করা হয়েছে</h2><p class="status-text" id="cancelText">আপনার অনুরোধে এই পেমেন্ট ইনভয়েসটি বাতিল করা হয়েছে।</p>
-    <button class="bk-btn btn-confirm active" type="button" onclick="returnToMerchant()">মার্চেন্ট সাইটে ফিরে যান</button>
-  </section>
-
-  <section id="step-paid" class="view paid-view">
-    <div class="status-icon" style="color:#07805d">✓</div><h2 class="status-title">পেমেন্ট সফল</h2><p class="status-text">আপনার পেমেন্ট সফলভাবে যাচাই হয়েছে।</p>
-    <button class="bk-btn btn-confirm active" type="button" onclick="returnToMerchant()">মার্চেন্ট সাইটে ফিরে যান</button>
-  </section>
-</div>
-<script>
+<!DOCTYPE html> <html lang="bn"> <head>   <meta charset="UTF-8" />   <meta name="viewport" content="width=device-width, initial-scale=1.0" />   <title>bKash Payment Gateway</title>   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />   <style>     :root { --bkash: #e2136e; --bg: #525659; --cyan: #00b69b; }     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Hind Siliguri', 'Inter', sans-serif; }     body { background-color: var(--bg); display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 15px; }     .wrapper { width: 100%; max-width: 390px; background: #ffffff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.3); position: relative; min-height: 480px; }     .view { display: none; }     .view.active { display: block; }     .header-top { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px 0; }     .close-btn { width: 32px; height: 32px; background: #ffe6ee; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--bkash); cursor: pointer; font-weight: bold; border: none; font-size: 16px; }     .brand-section { text-align: center; padding: 10px 20px; }     .brand-logo { width: 50px; height: 50px; border-radius: 50%; object-fit: contain; }     .brand-title { font-size: 20px; font-weight: 700; color: #0b2239; margin-top: 6px; }     .banner-bar { background: var(--bkash); color: #fff; text-align: center; padding: 12px; font-weight: 600; border-radius: 30px; margin: 0 16px 16px; font-size: 15px; }     .methods-grid { display: flex; justify-content: flex-start; padding: 0 16px 80px; }     .method-card { border: 2px solid var(--bkash); background: #fff8fa; border-radius: 14px; padding: 16px 24px; position: relative; text-align: center; cursor: pointer; width: 150px; }     .method-badge { position: absolute; top: -10px; right: 8px; background: var(--cyan); color: #fff; font-size: 9px; font-weight: 700; padding: 2px 7px; border-radius: 20px; }     .method-card img { height: 32px; object-fit: contain; }     .bottom-pay-btn { position: absolute; bottom: 0; left: 0; right: 0; background: var(--bkash); color: #fff; border: none; padding: 16px; font-size: 18px; font-weight: 700; width: 100%; cursor: pointer; }     .bk-header { padding: 18px 24px; display: flex; align-items: center; }     .bk-header img { height: 35px; }     .merchant-info-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 24px 18px; border-bottom: 1px solid #f1f1f1; }     .merchant-left { display: flex; align-items: center; gap: 12px; }     .merchant-left img { width: 44px; height: 44px; border-radius: 50%; border: 1px solid #edf2f7; }     .merchant-name { font-weight: 700; font-size: 15px; color: #1a202c; }     .inv-no { font-size: 12px; color: #718096; }     .amount-display { font-size: 20px; font-weight: 700; color: #1a202c; }     .bk-magenta-body { background: var(--bkash); padding: 30px 20px 24px; color: #fff; text-align: center; }     .bk-magenta-body h3 { font-size: 16px; font-weight: 600; margin-bottom: 14px; }     .bk-input-box { width: 100%; padding: 13px 16px; border-radius: 8px; border: none; font-size: 16px; text-align: center; font-weight: 600; color: #2d3748; outline: none; }     .bk-terms { font-size: 12px; margin-top: 14px; opacity: 0.95; }     .bk-actions-footer { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 24px 20px 10px; }     .bk-btn { padding: 12px; border-radius: 8px; font-size: 15px; font-weight: 700; border: none; cursor: pointer; }     .btn-cancel { background: #fff; border: 1px solid #cbd5e0; color: #4a5568; }     .btn-confirm { background: #cbd5e1; color: #64748b; }     .btn-confirm.active { background: var(--bkash); color: #fff; }     .bk-helpline { text-align: center; padding: 16px 0; font-size: 13px; color: var(--bkash); font-weight: 700; }     .top-strip-bkash { background: var(--bkash); padding: 14px 20px; text-align: center; }     .guide-body { padding: 20px 18px; }     .number-dashed-card { border: 1.5px dashed #cbd5e1; border-radius: 12px; padding: 16px; text-align: center; background: #fdfdfd; margin-bottom: 20px; }     .personal-label { font-size: 11px; color: #64748b; font-weight: 700; letter-spacing: 0.8px; }     .target-phone { font-size: 26px; color: var(--bkash); font-weight: 800; letter-spacing: 1px; margin: 4px 0 10px; }     .copy-btn { background: #e2e8f0; border: none; border-radius: 6px; padding: 7px 18px; font-weight: 700; font-size: 13px; color: #334155; cursor: pointer; }     .instruction-item { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; font-size: 13px; color: #1e293b; line-height: 1.4; font-weight: 500; }     .step-circle { width: 22px; height: 22px; border-radius: 50%; background: var(--bkash); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; flex-shrink: 0; }     .status-check-box { background: #f0f7ff; border-radius: 14px; padding: 20px 16px; text-align: center; margin-top: 20px; }     .pulse-status { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--bkash); font-weight: 700; font-size: 15px; }     .pulse-dot { width: 10px; height: 10px; background: var(--bkash); border-radius: 50%; animation: blink 1.2s infinite ease-in-out; }     @keyframes blink { 0%, 100% { transform: scale(0.8); opacity: 0.5; } 50% { transform: scale(1.3); opacity: 1; } }     .timer { font-size: 26px; font-weight: 800; color: #0f172a; margin: 8px 0 14px; }     .btn-try-again { background: var(--bkash); color: #fff; border: none; padding: 10px 30px; border-radius: 6px; font-weight: 700; font-size: 14px; cursor: pointer; }     .btn-try-again:disabled { background: #94a3b8; cursor: not-allowed; }     .cancel-view { text-align: center; padding: 60px 20px; }     .cancel-icon { width: 64px; height: 64px; background: #fee2e2; color: #dc2626; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; font-weight: bold; margin: 0 auto 16px; }   </style> </head> <body> <div class="wrapper">
+   <div role="note" style="padding:10px 16px;background:#fff7e0;color:#6b4b00;border-bottom:1px solid #ead79a;font-size:12px;line-height:1.5;text-align:center">
+     <b>থার্ড-পার্টি চেকআউট / Third-party checkout:</b> PayLink একটি স্বাধীন থার্ড-পার্টি সেবা; এটি bKash-এর অফিসিয়াল পেজ বা গেটওয়ে নয়। আসল টাকা পাঠানোর আগে মার্চেন্টের নম্বর যাচাই করুন।<br>
+     <span>Not affiliated with bKash. Verify the merchant number before sending money.</span>
+   </div>
+      <!-- STEP 1 -->   <div id="step-1" class="view active">     <div class="header-top">       <img id="customLogoImg" src="" style="height:28px;object-fit:contain;">       <button class="close-btn" onclick="cancelPayment()">✕</button>     </div>     <div class="brand-section">       <img id="customLogoImg2" class="brand-logo" src="" />       <div id="m-name" class="brand-title">Shop</div>     </div>     <div class="banner-bar">Mobile Banking</div>          <div class="methods-grid">       <div class="method-card selected" onclick="goToStep(2)">         <span class="method-badge">PERSONAL</span>         <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iODAwIiB3aWR0aD0iMTIwMCIgdmlld0JveD0iLTE4LjAwMTUgLTI4LjM1MjUgMTU2LjAxMyAxNzAuMTE1Ij48ZyBmaWxsPSJub25lIj48cGF0aCBmaWxsPSIjRDEyMDUzIiBkPSJNOTYuNTggNjIuNDVsLTUzLjAzLTguMzEgNy4wMyAzMS42eiIvPjxwYXRoIGZpbGw9IiNFMjEzNkUiIGQ9Ik05Ni41OCA2Mi40NUw1Ni42MiA2LjkzIDQzLjU2IDU0LjE1eiIvPjxwYXRoIGZpbGw9IiNEMTIwNTMiIGQ9Ik00Mi4zMiA1My41MUwuNDUgMGw1NC44MyA2LjU1eiIvPjxwYXRoIGZpbGw9IiM5RTE2MzgiIGQ9Ik0yMy4yNSAzMS4xNUwwIDkuMjRoNi4xMnoiLz48cGF0aCBmaWxsPSIjRDEyMDUzIiBkPSJNMTA3Ljg5IDM1LjQ2bC05Ljg0IDI2LjY5TDgyLjEgNDAuMDl6Ii8+PHBhdGggZmlsbD0iI0UyMTM2RSIgZD0iTTU2Ljc3IDg0LjE0bDM4LjYxLTE1LjUxTDk3IDYzLjd6Ii8+PHBhdGggZmlsbD0iIzlFMTYzOCIgZD0iTTI1Ljg5IDExMy40MWwxNi41NC01OC4wMiA4LjM5IDM3Ljc1eiIvPjxwYXRoIGZpbGw9IiNFMjEzNkUiIGQ9Ik0xMDkuNDMgMzUuNjdsLTQuMDYgMTEuMDIgMTQuNjQtLjI0eiIvPjwvZz48L3N2Zz4=" alt="bKash" />       </div>     </div>      <button class="bottom-pay-btn" onclick="goToStep(2)">PAY ৳<span class="render-amt">0</span></button>   </div>    <!-- STEP 2 -->   <div id="step-2" class="view">     <div class="bk-header">       <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iODAwIiB3aWR0aD0iMTIwMCIgdmlld0JveD0iLTE4LjAwMTUgLTI4LjM1MjUgMTU2LjAxMyAxNzAuMTE1Ij48ZyBmaWxsPSJub25lIj48cGF0aCBmaWxsPSIjRDEyMDUzIiBkPSJNOTYuNTggNjIuNDVsLTUzLjAzLTguMzEgNy4wMyAzMS42eiIvPjxwYXRoIGZpbGw9IiNFMjEzNkUiIGQ9Ik05Ni41OCA2Mi40NUw1Ni42MiA2LjkzIDQzLjU2IDU0LjE1eiIvPjxwYXRoIGZpbGw9IiNEMTIwNTMiIGQ9Ik00Mi4zMiA1My41MUwuNDUgMGw1NC44MyA2LjU1eiIvPjxwYXRoIGZpbGw9IiM5RTE2MzgiIGQ9Ik0yMy4yNSAzMS4xNUwwIDkuMjRoNi4xMnoiLz48cGF0aCBmaWxsPSIjRDEyMDUzIiBkPSJNMTA3Ljg5IDM1LjQ2bC05Ljg0IDI2LjY5TDgyLjEgNDAuMDl6Ii8+PHBhdGggZmlsbD0iI0UyMTM2RSIgZD0iTTU2Ljc3IDg0LjE0bDM4LjYxLTE1LjUxTDk3IDYzLjd6Ii8+PHBhdGggZmlsbD0iIzlFMTYzOCIgZD0iTTI1Ljg5IDExMy40MWwxNi41NC01OC4wMiA4LjM5IDM3Ljc1eiIvPjxwYXRoIGZpbGw9IiNFMjEzNkUiIGQ9Ik0xMDkuNDMgMzUuNjdsLTQuMDYgMTEuMDIgMTQuNjQtLjI0eiIvPjwvZz48L3N2Zz4=" />       <button class="close-btn" style="margin-left:auto;" onclick="cancelPayment()">✕</button>     </div>     <div class="merchant-info-row">       <div class="merchant-left">         <img id="customLogoImg3" src="" />         <div><div id="m-name-2" class="merchant-name">Shop</div><div class="inv-no">Inv No: <span id="m-inv">...</span></div></div>       </div>       <div class="amount-display">৳<span class="render-amt">0</span></div>     </div>     <div class="bk-magenta-body">       <h3>Your bKash Account Number</h3>       <input type="tel" id="senderNumberInput" class="bk-input-box" placeholder="e.g 01XXXXXXXXX" maxlength="11" oninput="validateNumber(this)" />       <div class="bk-terms">Confirm and proceed, <u>terms & conditions</u></div>     </div>     <div class="bk-actions-footer">       <button class="bk-btn btn-cancel" onclick="cancelPayment()">CANCEL</button>       <button id="confirmBtn" class="bk-btn btn-confirm" onclick="startSendingMoney()">CONFIRM</button>     </div>     <div class="bk-helpline">📞 16247</div><div id="formError" style="color:#b12952;font-size:13px;margin:8px 20px;min-height:18px"></div>   </div>    <!-- STEP 3 -->   <div id="step-3" class="view">     <div class="top-strip-bkash" style="display:flex; justify-content:space-between; align-items:center;">       <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iODAwIiB3aWR0aD0iMTIwMCIgdmlld0JveD0iLTE4LjAwMTUgLTI4LjM1MjUgMTU2LjAxMyAxNzAuMTE1Ij48ZyBmaWxsPSJub25lIj48cGF0aCBmaWxsPSIjRDEyMDUzIiBkPSJNOTYuNTggNjIuNDVsLTUzLjAzLTguMzEgNy4wMyAzMS42eiIvPjxwYXRoIGZpbGw9IiNFMjEzNkUiIGQ9Ik05Ni41OCA2Mi40NUw1Ni42MiA2LjkzIDQzLjU2IDU0LjE1eiIvPjxwYXRoIGZpbGw9IiNEMTIwNTMiIGQ9Ik00Mi4zMiA1My41MUwuNDUgMGw1NC44MyA2LjU1eiIvPjxwYXRoIGZpbGw9IiM5RTE2MzgiIGQ9Ik0yMy4yNSAzMS4xNUwwIDkuMjRoNi4xMnoiLz48cGF0aCBmaWxsPSIjRDEyMDUzIiBkPSJNMTA3Ljg5IDM1LjQ2bC05Ljg0IDI2LjY5TDgyLjEgNDAuMDl6Ii8+PHBhdGggZmlsbD0iI0UyMTM2RSIgZD0iTTU2Ljc3IDg0LjE0bDM4LjYxLTE1LjUxTDk3IDYzLjd6Ii8+PHBhdGggZmlsbD0iIzlFMTYzOCIgZD0iTTI1Ljg5IDExMy40MWwxNi41NC01OC4wMiA4LjM5IDM3Ljc1eiIvPjxwYXRoIGZpbGw9IiNFMjEzNkUiIGQ9Ik0xMDkuNDMgMzUuNjdsLTQuMDYgMTEuMDIgMTQuNjQtLjI0eiIvPjwvZz48L3N2Zz4=" style="filter: brightness(0) invert(1); height: 28px;" />       <button onclick="cancelPayment()" style="background:none; border:none; color:#fff; font-size:18px; cursor:pointer; font-weight:bold;">✕</button>     </div>     <div class="guide-body">       <div class="number-dashed-card">         <div class="personal-label">PERSONAL NUMBER</div>         <div id="targetPhone" class="target-phone">019XXXXXXXX</div>         <button class="copy-btn" onclick="copyNumber()">Copy Number</button>       </div>       <div class="instruction-item"><div class="step-circle">১</div><div>উপরের পার্সোনাল অ্যাকাউন্ট নম্বরটি কপি করুন।</div></div>       <div class="instruction-item"><div class="step-circle">২</div><div>আপনার bKash অ্যাপ থেকে <b>'সেন্ড মানি'</b> অপশনে যান।</div></div>       <div class="instruction-item"><div class="step-circle">৩</div><div>একাউন্ট নম্বর পেস্ট করে ঠিক <b>৳<span class="render-amt">0</span></b> টাকা পাঠান।</div></div>       <div class="status-check-box">         <div class="pulse-status"><span class="pulse-dot"></span><span id="checkingText">Checking Payment...</span></div>         <div id="countdown" class="timer">03:00</div>         <button id="tryAgainBtn" class="btn-try-again" onclick="manualRecheck()">Try Again</button>       </div><div id="pollError" style="color:#b12952;font-size:13px;margin-top:8px;min-height:18px"></div>     </div>   </div>    <!-- CANCELED SCREEN -->   <div id="step-cancel" class="view cancel-view">     <div class="cancel-icon">✕</div>     <h2 id="cancelTitle" style="color:#dc2626; margin-bottom:8px;">পেমেন্ট বাতিল করা হয়েছে</h2>     <p id="cancelText" style="color:#64748b; font-size:14px;">আপনার অনুরোধে এই পেমেন্ট ইনভয়েসটি বাতিল করা হয়েছে।</p>     <button onclick="returnToMerchant()" style="margin-top:20px; padding:10px 20px; border:none; background:#e2136e; color:#fff; border-radius:6px; cursor:pointer; font-weight:bold;">মার্চেন্ট সাইটে ফিরে যান</button>   </div>   <!-- PAID SCREEN -->
+   <div id="step-paid" class="view cancel-view">
+     <div class="cancel-icon" style="color:#07805d;background:#e3faf3">✓</div>
+     <h2 style="color:#07805d; margin-bottom:8px;">পেমেন্ট সফল</h2>
+     <p style="color:#64748b; font-size:14px;">আপনার পেমেন্ট সফলভাবে যাচাই হয়েছে।</p>
+     <button onclick="returnToMerchant()" style="margin-top:20px; padding:10px 20px; border:none; background:#e2136e; color:#fff; border-radius:6px; cursor:pointer; font-weight:bold;">মার্চেন্ট সাইটে ফিরে যান</button>
+   </div> </div>  <script>
 (() => {
   const pid = new URLSearchParams(location.search).get('p') || new URLSearchParams(location.search).get('payment_id') || '';
   const apiUrl = '/checkout/' + encodeURIComponent(pid);
@@ -116,7 +26,13 @@
     if (timerInterval) clearInterval(timerInterval);
     pollInterval = timerInterval = null;
   };
-  const safeHttps = value => typeof value === 'string' && /^https:\/\//i.test(value);
+  const safeHttps = value => {
+    if (typeof value !== 'string' || !value.trim()) return false;
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !!url.hostname && !url.username && !url.password;
+    } catch { return false; }
+  };
 
   async function request(url, options) {
     const response = await fetch(url, options);
@@ -138,7 +54,7 @@
     $('m-inv').textContent = data.order_id || pid.substring(0, 12);
     $('targetPhone').textContent = data.bkash_number || '019XXXXXXXX';
     if (safeHttps(data.merchant_logo)) {
-      ['customLogoImg2', 'customLogoImg3'].forEach(id => {
+      ['customLogoImg', 'customLogoImg2', 'customLogoImg3'].forEach(id => {
         const image = $(id); image.src = data.merchant_logo; image.hidden = false;
       });
     }
@@ -146,7 +62,11 @@
 
   function showPaid(data) {
     stopTimers();
-    const returnUrl = data.return_url || finalReturnUrl;
+    // Never fall back to an older return URL when the server explicitly
+    // supplied an invalid one. Stay on the safe paid screen instead.
+    const returnUrl = data.return_url
+      ? (safeHttps(data.return_url) ? data.return_url : '')
+      : finalReturnUrl;
     if (safeHttps(returnUrl)) {
       location.href = returnUrl;
       return;
@@ -173,6 +93,10 @@
     try {
       const data = await request(apiUrl);
       currentData = data;
+      if (data.skipTrx !== true) {
+        location.replace('/pay.html?p=' + encodeURIComponent(pid) + '&classic=1');
+        return;
+      }
       finalReturnUrl = safeHttps(data.return_url) ? data.return_url : '';
       expiresAtTimestamp = Number(data.expires_at) || 0;
       setMerchant(data);
@@ -198,8 +122,11 @@
       await navigator.clipboard.writeText(text);
     } catch (e) {
       const area = document.createElement('textarea');
-      area.value = text; document.body.appendChild(area); area.select();
-      document.execCommand('copy'); area.remove();
+      area.value = text; area.style.position = 'fixed'; area.style.opacity = '0';
+      document.body.appendChild(area); area.select();
+      const copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+      area.remove();
+      if (!copied) $('formError').textContent = 'কপি করা যায়নি — নম্বরটি সিলেক্ট করে কপি করুন।';
     }
   }
 
@@ -263,14 +190,19 @@
         stopTimers();
         if (currentData && currentData.cancel_token) cancelPaymentOnServer().catch(() => {});
         showExpired();
+        return false;
       }
+      return true;
     };
-    update();
-    timerInterval = setInterval(update, 1000);
+    if (update()) timerInterval = setInterval(update, 1000);
   }
 
   async function cancelPaymentOnServer() {
-    if (!currentData || !currentData.cancel_token) return false;
+    if (!currentData || !currentData.cancel_token) {
+      $('formError').textContent = 'Cancel token পাওয়া যায়নি — পেজ রিলোড করুন';
+      $('pollError').textContent = 'Cancel token পাওয়া যায়নি — পেজ রিলোড করুন';
+      return false;
+    }
     try {
       await request(apiUrl + '/cancel', {
         method: 'POST',
@@ -304,6 +236,14 @@
     location.href = safeHttps(finalReturnUrl) ? finalReturnUrl : '/';
   }
 
+  // Original HTML uses inline onclick/oninput handlers; expose them explicitly.
+  Object.assign(window, {
+    goToStep, cancelPayment, validateNumber, startSendingMoney,
+    copyNumber, manualRecheck, returnToMerchant
+  });
+  ['customLogoImg', 'customLogoImg2', 'customLogoImg3'].forEach(id => {
+    const image = $(id); if (image) image.hidden = true;
+  });
   init();
 })();
 </script>
