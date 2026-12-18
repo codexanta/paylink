@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: paylink-merchant
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '24.14.0'
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      - key: TOKEN_SECRET
+        generateValue: true

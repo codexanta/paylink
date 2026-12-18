@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PayLink Merchant Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="panel.css">
+
+  <!-- FIREBASE AUTH SDK -->
+  
+</head>
+<body>
+  <!-- HOME -->
+  <div id="v-home" class="wrap hidden">
+    <div class="nav">
+      <div class="brand" onclick="go('home')"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6942ef"/><g transform="rotate(-40 20 20)" fill="none" stroke="white" stroke-width="3.4"><rect x="5" y="14" width="18" height="12" rx="6"/><rect x="17" y="14" width="18" height="12" rx="6"/></g></svg> PayLink</div>
+      <div>
+        <button class="btn btn-ghost" type="button" onclick="go('login')">লগইন</button>
+        <button class="btn btn-rose" type="button" onclick="go('register')">শুরু করুন</button>
+      </div>
+    </div>
+    <h1>স্বয়ংক্রিয় পেমেন্ট গেটওয়ে<br /><span style="color:var(--lime)">মার্চেন্ট ড্যাশবোর্ড</span></h1>
+    <button class="btn btn-rose" style="margin-top:15px" type="button" onclick="go('register')">অ্যাকাউন্ট তৈরি করুন</button>
+  </div>
+
+  <!-- LOGIN -->
+  <form id="v-login" class="card narrow hidden" onsubmit="return doLogin(event)" autocomplete="on">
+    <div class="brand" onclick="go('home')" style="margin-bottom:8px"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6942ef"/><g transform="rotate(-40 20 20)" fill="none" stroke="white" stroke-width="3.4"><rect x="5" y="14" width="18" height="12" rx="6"/><rect x="17" y="14" width="18" height="12" rx="6"/></g></svg> PayLink</div>
+    <h1 style="font-size:24px;margin:4px 0 8px">আবারও স্বাগতম!</h1><div class="sub">মার্চেন্ট ড্যাশবোর্ডে লগইন করুন</div>
+    <div class="err" id="loginErr"></div>
+    <label>ইমেইল</label>
+    <input id="loginEmail" name="username" type="email" required autocomplete="username" placeholder="example@gmail.com" />
+    <label>পাসওয়ার্ড</label>
+    <input id="loginPass" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
+    <button class="btn btn-rose btn-full" id="loginBtn" type="submit">লগইন করুন</button>
+    <p class="sub" style="text-align:center;margin-top:14px">অ্যাকাউন্ট নেই? <a href="#register">খুলুন</a></p>
+  <a class="preview" href="demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
+
+  <!-- REGISTER -->
+  <form id="v-register" class="card narrow hidden" onsubmit="return doRegister(event)" autocomplete="on">
+    <div class="brand" onclick="go('home')" style="margin-bottom:8px"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6942ef"/><g transform="rotate(-40 20 20)" fill="none" stroke="white" stroke-width="3.4"><rect x="5" y="14" width="18" height="12" rx="6"/><rect x="17" y="14" width="18" height="12" rx="6"/></g></svg> PayLink</div>
+    <h1 style="font-size:24px;margin:4px 0 8px">নতুন মার্চেন্ট অ্যাকাউন্ট</h1>
+    <div class="err" id="regErr"></div>
+    <label>শপ/ব্যবসার নাম</label>
+    <input id="regName" name="organization" required placeholder="Network Computer" autocomplete="organization" />
+    <label>ইমেইল</label>
+    <input id="regEmail" name="email" type="email" required autocomplete="username email" placeholder="example@gmail.com" />
+    <label>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>
+    <input id="regPass" name="password" type="password" minlength="6" required autocomplete="new-password" placeholder="••••••••" />
+    <label>বিকাশ/নগদ নাম্বার</label>
+    <input id="regBkash" name="tel" type="tel" placeholder="019XXXXXXXX" required autocomplete="tel" />
+    <button class="btn btn-rose btn-full" id="regBtn" type="submit">অ্যাকাউন্ট তৈরি করুন</button>
+    <p class="sub" style="text-align:center;margin-top:14px">আগেই অ্যাকাউন্ট আছে? <a href="#login">লগইন</a></p>
+  <a class="preview" href="demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
+
+  <!-- APP / DASHBOARD -->
+  <div id="v-app" class="wrap">
+    <aside><a class="brand" href="/" style="color:inherit"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6942ef"/><g transform="rotate(-40 20 20)" fill="none" stroke="white" stroke-width="3.4"><rect x="5" y="14" width="18" height="12" rx="6"/><rect x="17" y="14" width="18" height="12" rx="6"/></g></svg> PayLink</a><button onclick="tab(0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>ড্যাশবোর্ড</button><button onclick="tab(1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 13l4-4 M8 10l-3 3a4 4 0 006 6l3-3 M16 14l3-3a4 4 0 00-6-6l-3 3"/></svg>পেমেন্ট লিংক</button><button onclick="tab(2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7h17l-4-4 M21 17H4l4 4"/></svg>লেনদেন</button><button onclick="tab(3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 2h12v20H6z M10 18h4"/></svg>অ্যাপ সংযোগ</button><button onclick="tab(4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 6l-5 6 5 6 M17 6l5 6-5 6 M14 3l-4 18"/></svg>API সেটআপ</button><button onclick="tab(5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 5h18v15H3z M21 10h-7v5h7"/></svg>প্রোফাইল ও ওয়ালেট</button></aside><div class="top">
+      <div class="brand" id="heading">ড্যাশবোর্ড</div>
+      <div>
+        <span id="who" class="sub" style="margin-right:8px"></span>
+        <button class="btn btn-ghost" type="button" onclick="location.href='/merchant.html#login'">লগইন</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">মোট পেমেন্ট<b id="stPay">০</b></div>
+      <div class="stat">সফল ট্রানজ্যাকশন<b id="stPaid">০</b></div>
+    </div>
+
+    <!-- মার্চেন্ট ওয়ালেট ও প্রোফাইল সেটিংস -->
+    <h2>মার্চেন্ট প্রোফাইল ও ওয়ালেট সেটিংস</h2>
+    <div class="card">
+      <label>ওয়েবসাইট/ব্যবসার নাম (Merchant Name)</label>
+      <input id="merchantNameInput" placeholder="Global Service" />
+
+      <label>টাকা গ্রহণ করার নাম্বার (bKash/Nagad Number)</label>
+      <input id="bkash" placeholder="019XXXXXXXX" />
+
+      <label>লোগো ইমেজ লিংক (Logo URL)</label>
+      <input id="merchantLogo" placeholder="https://example.com/logo.png" />
+
+      <label>সাকসেস URL (Success/Return URL)</label>
+      <input id="merchantSuccessUrl" placeholder="https://yourwebsite.com/recharge.php" />
+
+      <label>অনুমোদিত ডোমেইন (Domain Whitelisting / Lock)</label>
+      <input id="merchantDomain" placeholder="myshop.com" />
+
+      <label>ওয়েব হুক URL (IPN URL - পেমেন্ট নোটিফিকেশনের জন্য)</label>
+      <input id="merchantWebhook" placeholder="https://myshop.com/ipn_listener.php" />
+
+      <label>চেকআউট পেজ টেমপ্লেট</label>
+      <select id="selTemplate">
+        <option value="classic">Template 1 (Classic / সাধারণ)</option>
+        <option value="bkash_v1">Template 2 (bKash Gateway / ৩-স্টেপ)</option>
+      </select>
+      
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:12px">
+        <input type="checkbox" id="skipTrx" style="width:18px;height:18px" checked />
+        <span style="font-size:13px;font-weight:600">TrxID স্কিপ করুন (শুধু মোবাইল নাম্বার দিয়ে অটো-রিচার্জ)</span>
+      </label>
+
+      <button class="btn btn-rose" style="margin-top:14px" type="button" onclick="alert('ডেমোতে তথ্য সংরক্ষণ করা হয় না।')">সেভ করুন</button>
+      <div class="ok" id="shopOk"></div>
+    </div>
+
+    <!-- ANDROID APP CONNECTIVITY & SECURE TOKEN -->
+    <h2>অ্যান্ড্রয়েড অ্যাপ কানেক্টিভিটি (SMS Reader App Setup)</h2>
+    <div class="card">
+      <label>আপনার সিক্রেট API Key (App Pairing Token)</label>
+      <div class="keybox" style="margin-bottom:10px;">
+        <span class="mono" id="appApiKeyBox">Demo only</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('appApiKeyBox')">কপি</button>
+      </div>
+
+      <label>SMS Webhook URL (অ্যাপ এই ঠিকানায় সরাসরি SMS পাঠাবে)</label>
+      <div class="keybox">
+        <span class="mono" id="appWebhookBox">Demo only</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('appWebhookBox')">কপি</button>
+      </div>
+    </div>
+
+    <!-- API ENDPOINTS & CONFIGURATION -->
+    <h2>সকল API Endpoints ও বিবরণ</h2>
+    <div class="card">
+      <label>1. পেমেন্ট তৈরি করার লিংক (Go Link / Redirect URL)</label>
+      <div class="keybox" style="margin-bottom:10px;">
+        <span class="mono" id="epGo">Demo only</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('epGo')">কপি</button>
+      </div>
+
+      <label>2. পেমেন্ট স্ট্যাটাস চেক API (GET)</label>
+      <div class="keybox" style="margin-bottom:10px;">
+        <span class="mono" id="epStatus">Demo only</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('epStatus')">কপি</button>
+      </div>
+
+      <label>3. পেমেন্ট হিস্ট্রি API (GET)</label>
+      <div class="keybox" style="margin-bottom:10px;">
+        <span class="mono" id="epHistory">Demo only</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('epHistory')">কপি</button>
+      </div>
+
+      <label>4. টোকেন ভ্যালিডেশন API (POST)</label>
+      <div class="keybox">
+        <span class="mono" id="epValidate">Demo only</span>
+        <button class="btn btn-ghost" type="button" onclick="copy('epValidate')">কপি</button>
+      </div>
+    </div>
+
+    <!-- টেস্ট পেমেন্ট লিংক তৈরি -->
+    <h2>পেমেন্ট লিংক তৈরি করুন (টেস্ট)</h2>
+    <div class="card">
+      <label>টাকার পরিমাণ (৳)</label>
+      <input id="testAmt" type="number" value="150" min="1" max="25000" />
+      <button class="btn btn-rose" style="margin-top:12px" type="button" onclick="testOk.textContent='ডেমো পেমেন্ট: ৳'+testAmt.value">লিংক তৈরি করুন</button>
+      <div class="ok" id="testOk"></div>
+      <div class="err" id="testErr"></div>
+    </div>
+
+    <h2>পেমেন্ট হিস্ট্রি</h2>
+    <div class="card">
+      <div style="overflow:auto">
+        <table>
+          <thead><tr><th>অর্ডার আইডি</th><th>টাকা</th><th>স্ট্যাটাস</th><th>TrxID</th></tr></thead>
+          <tbody id="payBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+
+<script>function tab(n){document.querySelectorAll('aside button').forEach((b,i)=>{b.classList.toggle('active',n===i);if(n===i)document.getElementById('heading').textContent=b.textContent});document.querySelector('.stats').hidden=n!==0;document.querySelectorAll('#v-app h2').forEach((h,i)=>h.hidden=h.nextElementSibling.hidden=([5,3,4,1,2][i] !== (n||2)));window.scrollTo(0,0)}tab(0)</script><script>function copy(id){navigator.clipboard.writeText(document.getElementById(id).textContent)}who.textContent='ডেমো মার্চেন্ট';stPay.textContent='৫';stPaid.textContent='৪';merchantNameInput.value='Demo Store';payBody.innerHTML=[1250,950,400,3100,250].map((a,i)=>`<tr><td>#PL-${1024-i}</td><td>৳ ${a}</td><td><span class="badge ${i==1?'pending':'paid'}">${i==1?'অপেক্ষমাণ':'সফল'}</span></td><td>${i==1?'—':'DEMO923'+i}</td></tr>`).join('')</script></body>
+</html>
