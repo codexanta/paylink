@@ -109,6 +109,7 @@ if (!admin.apps.length) {
 const db = admin.database();
 const PAY_TTL = 300000;          // পেমেন্ট ইনভয়েস ৫ মিনিট
 const FIVE_MIN = 5 * 60 * 1000;  // SMS ম্যাচিং উইন্ডো
+const SMS_FUTURE_TOLERANCE = 30000;
 
 /* ---------------- Firebase helpers (error log সহ) ---------------- */
 async function fbGet(path) {
@@ -132,6 +133,10 @@ function signToken(userId, pid, amount, trx, nonce) {
   return crypto.createHmac('sha256', secretKey)
     .update(`${pid}|${amount}|${trx}|${nonce}`).digest('hex') + '_' + nonce;
 }
+function signCancelToken(pid, userId) {
+  return crypto.createHmac('sha256', process.env.TOKEN_SECRET)
+    .update(`cancel|${pid}|${userId || ''}`).digest('hex');
+}
 function safeEqual(a, b) {
   const ba = Buffer.from(String(a)), bb = Buffer.from(String(b));
   return ba.length === bb.length && crypto.timingSafeEqual(ba, bb);
@@ -151,11 +156,24 @@ function parseTrx(message) {
   const m = String(message).match(/(?:TrxID|TxnID|Trx ID|Trx ID)[\s.:]*([A-Z0-9]{8,12})/ui);
   return m ? m[1].toUpperCase() : ('SMS_' + Math.random().toString(36).substring(2, 10));
 }
-// অ্যান্ড্রয়েড অ্যাপ কখনো seconds এ timestamp পাঠায় — ms-এ normalize
+// অ্যান্ড্রয়েড অ্যাপ seconds বা milliseconds-এ timestamp পাঠায়।
+// Missing/invalid timestamp কখনো Date.now() বানানো হবে না — তা old-SMS bypass-এর রাস্তা.
 function normalizeTs(v) {
-  let ts = Number(v || 0);
-  if (ts > 0 && ts < 1e12) ts = ts * 1000;   // seconds → ms
-  return ts || Date.now();
+  if (v === undefined || v === null || v === '') return 0;
+  if (typeof v === 'string' && !/^\d+(?:\.\d+)?$/.test(v.trim())) {
+    const parsed = Date.parse(v);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  let ts = Number(v);
+  if (!Number.isFinite(ts) || ts <= 0) return 0;
+  if (ts < 1e12) ts *= 1000;   // seconds → ms
+  return ts;
+}
+function smsTimestampError(ts, now = Date.now()) {
+  if (!ts) return 'Valid SMS timestamp required';
+  if (ts < now - FIVE_MIN) return 'SMS is older than 5 minutes';
+  if (ts > now + SMS_FUTURE_TOLERANCE) return 'Invalid SMS timestamp';
+  return '';
 }
 
 /* ---------------- পেমেন্ট paid মার্ক করা (live_check ও autoMatch দুটোই ব্যবহার করে) ---------------- */
@@ -177,9 +195,12 @@ async function markPaid(pid, pay, txn, userId, txnKey) {
 
   try{
     const result=await db.ref('paylink').transaction(root=>{
-      if(root===null)return null;
+      if(root===null)return;
       const p=root.payments?.[pid], t=root.txns?.[userId]?.[txnKey];
-      if(!p||!t||t.isUsed||p.status!=='pending'||p.userId!==userId||p.expiresAt<Date.now()||Number(t.amount)!==Number(p.amount)||t.trxId!==finalTrx)return;
+      const ts=normalizeTs(t&&t.timestamp);
+      if(!p||!t||t.isUsed||p.status!=='pending'||p.userId!==userId||!p.createdAt||!p.expiresAt||p.expiresAt<=Date.now()||Number(t.amount)!==Number(p.amount)||t.trxId!==finalTrx)return;
+      // Commit-এর সময়ও আবার যাচাই — old/future SMS বা expired invoice paid হবে না.
+      if(!ts||ts<p.createdAt-1000||ts>Date.now()+SMS_FUTURE_TOLERANCE||Date.now()-ts>FIVE_MIN||ts>p.expiresAt)return;
       t.isUsed=true;Object.assign(p,{status:'paid',trxId:finalTrx,token:secureSig,return_url:retUrl});return root;
     });if(!result.committed||!result.snapshot.exists())return {status:'pending'};
   }catch{return {status:'pending'}}
@@ -232,13 +253,16 @@ app.all(['/v1/go', '/go'], rl(60), async (req, res) => {
   if (typeof successUrl !== 'string') successUrl = '';
   if (successUrl.length > 500) return res.status(400).json({ ok: false, error: 'Invalid success_url' });
 
+  const requestedTemplate = String(user.template || 'classic');
+  const safeTemplate = /^[a-zA-Z0-9_-]{1,50}$/.test(requestedTemplate) ? requestedTemplate : 'classic';
+
   const payData = {
     id: pid,
     payment_id: pid,
     userId: user.id,
     merchant_name: (user.name || 'Shop').slice(0, 120),
     merchantLogo: String(user.merchantLogo || '').slice(0, 500),
-    template: user.template || 'classic',
+    template: safeTemplate,
     bkashNumber: user.bkashNumber || '',
     skipTrx: !!user.skipTrx,
     orderId: orderId,
@@ -274,12 +298,41 @@ app.get('/checkout/:id', async (req, res) => {
     amount: pay.amount,
     status: pay.status || 'pending',
     merchant_name: pay.merchant_name || user?.name || 'Shop',
-    template:pay.template,merchant_logo: pay.merchantLogo || user.merchantLogo || '',
+    template: pay.template || 'classic', merchant_logo: pay.merchantLogo || user.merchantLogo || '',
     bkash_number: pay.bkashNumber || user.bkashNumber || '',
     skipTrx: !!user.skipTrx || !!pay.skipTrx,
     expires_at: pay.expiresAt || 0,
-    return_url: pay.successUrl || user.successUrl || ''
+    return_url: pay.return_url || pay.successUrl || user.successUrl || '',
+    // Checkout page-এর cancel button শুধু এই signed token দিয়ে server-side cancel করতে পারবে.
+    cancel_token: signCancelToken(pay.id || pid, pay.userId || '')
   });
+});
+
+/* Checkout-এর cancel action — সরাসরি Firebase write নয়, server-side transaction। */
+app.post('/checkout/:id/cancel', rl(30), async (req, res) => {
+  const pid = req.params.id;
+  if (!/^[\w-]{1,90}$/.test(pid)) return res.status(400).json({ ok: false, error: 'Invalid payment_id' });
+  const pay = await fbGet(`/payments/${pid}`);
+  if (!pay || !pay.id) return res.status(404).json({ ok: false, error: 'Payment not found' });
+  if (pay.status === 'paid') return res.status(409).json({ ok: false, error: 'Paid payment cannot be canceled' });
+
+  const token = String((req.body && req.body.token) || req.query.token || '');
+  const expected = signCancelToken(pid, pay.userId || '');
+  if (!token || !safeEqual(token, expected)) return res.status(403).json({ ok: false, error: 'Invalid cancel token' });
+  if (pay.status === 'canceled') return res.json({ ok: true, status: 'canceled' });
+
+  try {
+    const result = await db.ref(`paylink/payments/${pid}`).transaction(current => {
+      if (!current || current.status === 'paid') return;
+      if (current.status !== 'pending' && current.status !== 'canceled') return;
+      return Object.assign({}, current, { status: 'canceled', canceledAt: Date.now() });
+    });
+    if (!result.committed) return res.status(409).json({ ok: false, error: 'Payment state changed' });
+  } catch (e) {
+    console.error('[cancel]', e.message);
+    return res.sendStatus(503);
+  }
+  res.json({ ok: true, status: 'canceled' });
 });
 
 /* ---------------- 3. Live Matching Engine (৫ মিনিট SMS expiry) ---------------- */
@@ -294,18 +347,21 @@ app.all('/checkout/:id/live_check', rl(90), async (req, res) => {
       token: pay.token, return_url: pay.return_url
     });
   }
+  if (pay.status === 'canceled') return res.json({ status: 'canceled' });
+  if (pay.status && pay.status !== 'pending') return res.json({ status: pay.status });
 
   const userId = pay.userId || '';
   const requiredAmount = parseFloat(pay.amount);
   const senderFilter = String(req.body.sender_number || req.query.sender_number || '')
     .replace(/[^0-9]/g, '').slice(-11);
 
-  if(!pay.expiresAt||Date.now()>pay.expiresAt)return res.json({status:'expired'});
+  if(!pay.createdAt||!pay.expiresAt||Date.now()>=pay.expiresAt)return res.json({status:'expired'});
   const trx=String(req.body.trx_id||req.query.trx_id||'').trim().toUpperCase();
   const merchantTxns=(await fbGet(`/txns/${userId}`))||{};
   for(const [key,row] of Object.entries(merchantTxns)){
     if(!row||row.isUsed||!row.trxId||Number(row.amount)!==requiredAmount)continue;
-    const ts=normalizeTs(row.timestamp);if(ts<pay.createdAt-1000||ts>Date.now()+30000||Date.now()-ts>FIVE_MIN)continue;
+    const ts=normalizeTs(row.timestamp);
+    if(!ts||ts<pay.createdAt-1000||ts>Date.now()+SMS_FUTURE_TOLERANCE||Date.now()-ts>FIVE_MIN||ts>pay.expiresAt)continue;
     if(trx?trx!==row.trxId:(!pay.skipTrx||!/^01[3-9]\d{8}$/.test(senderFilter)||senderFilter!==row.sender))continue;
     const result = await markPaid(pid, pay, row, userId, key);
     return res.json(result);
@@ -333,30 +389,40 @@ app.post('/v1/webhook_sms', rl(60), async (req, res) => {
      (body.mode!==undefined&&(typeof body.mode!=='string'||body.mode.length>20)))
     return res.status(400).json({ ok: false, error: 'Empty message body' });
 
-  // ডিভাইস আইডি বাইন্ডিং (প্রথম SMS ডিভাইস বাইন্ড করে)
+  const amt = parseAmount(message);
+  const trxId = parseTrx(message);
+  if(!amt||trxId.startsWith('SMS_')||!/(received|cash in|cash-in|পেয়েছেন|প্রাপ্ত)/i.test(message))return res.status(400).json({error:'Unsupported credit SMS'});
+
+  // APK already sends timestamp (seconds বা ms)। Missing/invalid/5-min-old/future SMS reject —
+  // device bind বা database write-এর আগে, যাতে invalid request কোনো state change না করে.
+  const timestamp = normalizeTs(body.timestamp);
+  const timestampError = smsTimestampError(timestamp);
+  if (timestampError) return res.status(400).json({ ok: false, error: timestampError });
+
+  // ডিভাইস আইডি বাইন্ডিং (প্রথম valid SMS ডিভাইস বাইন্ড করে)
   const registeredDeviceId = user.deviceId || '';
   if (registeredDeviceId === '') {
-    await fbSet(`/users/${user.id}/deviceId`, deviceIdInput);
+    if(!await fbSet(`/users/${user.id}/deviceId`, deviceIdInput))return res.sendStatus(503);
   } else if (registeredDeviceId !== deviceIdInput) {
     return res.status(403).json({ ok: false, error: 'Security Alert: Unauthorized Device ID!' });
   }
 
-  const amt = parseAmount(message);
-  const trxId = parseTrx(message);
-  if(!amt||trxId.startsWith('SMS_')||!/(received|cash in|cash-in|পেয়েছেন|প্রাপ্ত)/i.test(message))return res.status(400).json({error:'Unsupported credit SMS'});
   const cleanSender=(message.match(/(?:from|sender)\s*:?\s*(?:\+?88)?(01\d{9})/i)?.[1]||sender.replace(/\D/g,'').slice(-11));
   const txnId='txn_'+cryptoHash(trxId);
-  try{await db.ref(`paylink/txns/${user.id}/${txnId}`).transaction(old=>old?undefined:({
-    id: txnId,
-    sender: cleanSender,
-    amount: amt,
-    trxId: trxId,
-    raw_message: message,
-    device_id: deviceIdInput,
-    mode: body.mode || 'unknown',
-    timestamp: normalizeTs(body.timestamp),
-    isUsed: false
-  }));}catch{return res.sendStatus(503)}
+  try {
+    const result = await db.ref(`paylink/txns/${user.id}/${txnId}`).transaction(old => old ? undefined : ({
+      id: txnId,
+      sender: cleanSender,
+      amount: amt,
+      trxId: trxId,
+      raw_message: message,
+      device_id: deviceIdInput,
+      mode: body.mode || 'unknown',
+      timestamp,
+      isUsed: false
+    }));
+    if (!result.committed) return res.json({ ok: true, message: 'Duplicate SMS already stored', parsed_amount: amt });
+  } catch(e) { return res.sendStatus(503); }
 
   res.json({ ok: true, message: 'SMS successfully stored to Firebase', parsed_amount: amt });
 });
@@ -438,12 +504,19 @@ app.all(['/v1/reset_device', '/reset_device'], rl(10), async (req, res) => {
 });
 
 /* ==================================================================
-   STATIC FILES (index.html, pay.html, 404.html, robots.txt, config.js)
+   STATIC FILES + clean merchant routes
 ================================================================== */
+// Hash router নয় — /merchant/login, /merchant/register, /merchant/dashboard directly serve হবে.
+const merchantFile = path.join(__dirname, 'public', 'merchant.html');
+app.get([
+  '/merchant', '/merchant/', '/merchant/login', '/merchant/login/',
+  '/merchant/register', '/merchant/register/', '/merchant/dashboard', '/merchant/dashboard/'
+], (req, res) => res.sendFile(merchantFile));
+
 app.use(express.static(path.join(__dirname, 'public'), {
   extensions: ['html'],
   setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+    if (filePath.endsWith('.html') || filePath.endsWith('config.js')) res.setHeader('Cache-Control', 'no-cache');
   }
 }));
 

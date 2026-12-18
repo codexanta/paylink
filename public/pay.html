@@ -1,4 +1,146 @@
-<!doctype html><html lang=bn><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>PayLink Checkout</title><meta name=robots content="noindex,nofollow"><link rel=stylesheet href=/panel.css><main class="card narrow"><b class=brand>PayLink</b><h2 id=shop>পেমেন্ট লোড হচ্ছে…</h2><div id=details></div><form hidden id=verify><label id=hint></label><input id=ref required maxlength=16><button class="btn btn-full">পেমেন্ট যাচাই করুন</button></form><p role=status id=msg></p><a hidden id=back>মার্চেন্টের সাইটে ফিরুন →</a></main><script>
-const pid=new URLSearchParams(location.search).get('p'),url='/checkout/'+encodeURIComponent(pid);let skip=false;
-async function check(){verify.hidden=true;msg.textContent='যাচাই চলছে…';try{const v=ref.value.trim();const r=await fetch(url+'/live_check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(skip&&/^01\d{9}$/.test(v)?{sender_number:v}:{trx_id:v})});if(!r.ok)throw Error();const d=await r.json();if(d.status==='paid'){msg.textContent='✓ পেমেন্ট সফল';if(/^https:\/\//i.test(d.return_url)){back.href=d.return_url;back.hidden=false}return}if(d.status==='expired'){msg.textContent='লিংকের মেয়াদ শেষ';return}msg.textContent='এখনও মেলেনি। তথ্য যাচাই করে আবার চেষ্টা করুন।'}catch{msg.textContent='সংযোগ ব্যর্থ। আবার চেষ্টা করুন।'}verify.hidden=false}
-verify.onsubmit=e=>{e.preventDefault();check()};(async()=>{try{if(!pid)throw Error();const r=await fetch(url);if(!r.ok)throw Error();const d=await r.json();shop.textContent=d.merchant_name;if(d.template==='bkash_v1')verify.querySelector('button').style.background='#cc1260';if(d.status==='paid')return check();if(d.expires_at<Date.now()){msg.textContent='লিংকের মেয়াদ শেষ';return}details.textContent=`${d.bkash_number} নম্বরে ৳${d.amount} পাঠান। অর্ডার: ${d.order_id}`;skip=d.skipTrx;hint.textContent=skip?'প্রেরকের নম্বর অথবা TrxID':'TrxID';verify.hidden=false}catch{shop.textContent='পেমেন্ট পাওয়া যায়নি'}})()</script></html>
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>PayLink Checkout</title>
+  <link rel="stylesheet" href="/panel.css">
+  <script src="/config.js"></script>
+  <style>
+    .checkout-note{font-size:13px;color:#696782;line-height:1.6;margin:10px 0}
+    .checkout-error{color:#b12952;font-size:14px;margin-top:12px}
+    #details{line-height:1.8;margin:16px 0}
+    #msg{min-height:24px;margin-top:14px}
+  </style>
+</head>
+<body>
+<main class="card narrow">
+  <b class="brand">PayLink</b>
+  <h2 id="shop">পেমেন্ট লোড হচ্ছে…</h2>
+  <div id="notice" class="checkout-note"></div>
+  <div id="details"></div>
+  <form hidden id="verify">
+    <label id="hint"></label>
+    <input id="ref" required maxlength="16" autocomplete="off">
+    <button class="btn btn-full" type="submit">পেমেন্ট যাচাই করুন</button>
+  </form>
+  <p role="status" id="msg"></p>
+  <div id="error" class="checkout-error" role="alert"></div>
+  <a hidden id="back">মার্চেন্টের সাইটে ফিরুন →</a>
+</main>
+<script>
+(() => {
+  const pid = new URLSearchParams(location.search).get('p') || new URLSearchParams(location.search).get('payment_id') || '';
+  const checkoutUrl = '/checkout/' + encodeURIComponent(pid);
+  const verify = document.getElementById('verify');
+  const ref = document.getElementById('ref');
+  const msg = document.getElementById('msg');
+  const error = document.getElementById('error');
+  const back = document.getElementById('back');
+  let skip = false;
+  let current = null;
+
+  function showError(text) {
+    error.textContent = text || '';
+  }
+
+  async function request(url, options) {
+    const response = await fetch(url, options);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'সংযোগ ব্যর্থ। আবার চেষ্টা করুন।');
+    return data;
+  }
+
+  function showPaid(data) {
+    verify.hidden = true;
+    msg.textContent = '✓ পেমেন্ট সফল';
+    showError('');
+    if (data.return_url && /^https:\/\//i.test(data.return_url)) {
+      back.href = data.return_url;
+      back.hidden = false;
+    }
+  }
+
+  async function check() {
+    if (!current || current.status !== 'pending') return;
+    verify.hidden = true;
+    msg.textContent = 'যাচাই চলছে…';
+    showError('');
+    const value = ref.value.trim();
+    const body = skip && /^01[3-9]\d{8}$/.test(value)
+      ? { sender_number: value }
+      : { trx_id: value };
+    try {
+      const data = await request(checkoutUrl + '/live_check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      current = Object.assign({}, current, data);
+      if (data.status === 'paid') return showPaid(data);
+      if (data.status === 'expired') {
+        msg.textContent = 'লিংকের মেয়াদ শেষ';
+        return;
+      }
+      if (data.status === 'canceled') {
+        msg.textContent = 'পেমেন্ট বাতিল করা হয়েছে';
+        return;
+      }
+      msg.textContent = 'এখনও মেলেনি। তথ্য যাচাই করে আবার চেষ্টা করুন।';
+    } catch (e) {
+      msg.textContent = 'সংযোগ ব্যর্থ। আবার চেষ্টা করুন।';
+      showError(e.message);
+    } finally {
+      if (current && current.status === 'pending') verify.hidden = false;
+    }
+  }
+
+  verify.addEventListener('submit', event => {
+    event.preventDefault();
+    check();
+  });
+
+  async function init() {
+    if (!pid) throw new Error('Payment id পাওয়া যায়নি');
+    const data = await request(checkoutUrl);
+    current = data;
+
+    // RTDB template key অনুসারে safe local renderer-এ পাঠানো
+    const templatePages = (window.PL_CONFIG && window.PL_CONFIG.templatePages) || { bkash_v1: '/bkashv1.html' };
+    const templatePage = templatePages[data.template];
+    if (data.template && data.template !== 'classic' && templatePage) {
+      location.replace(templatePage + '?p=' + encodeURIComponent(pid));
+      return;
+    }
+    if (data.template && data.template !== 'classic') {
+      document.getElementById('notice').textContent = 'এই template-এর safe renderer নেই, তাই Classic checkout ব্যবহার করা হচ্ছে।';
+    }
+
+    document.getElementById('shop').textContent = data.merchant_name || 'Shop';
+    if (data.status === 'paid') return showPaid(data);
+    if (data.status === 'canceled') {
+      msg.textContent = 'পেমেন্ট বাতিল করা হয়েছে';
+      return;
+    }
+    if (!data.expires_at || data.expires_at <= Date.now()) {
+      msg.textContent = 'লিংকের মেয়াদ শেষ';
+      return;
+    }
+
+    document.getElementById('details').textContent =
+      `${data.bkash_number || 'ওয়ালেট নম্বর'} নম্বরে ৳${data.amount} পাঠান। অর্ডার: ${data.order_id || pid}`;
+    skip = !!data.skipTrx;
+    document.getElementById('hint').textContent = skip ? 'প্রেরকের নম্বর অথবা TrxID' : 'TrxID';
+    verify.hidden = false;
+    ref.focus();
+  }
+
+  init().catch(e => {
+    document.getElementById('shop').textContent = 'পেমেন্ট পাওয়া যায়নি';
+    showError(e.message || 'পেমেন্ট লোড করা যায়নি');
+  });
+})();
+</script>
+</body>
+</html>

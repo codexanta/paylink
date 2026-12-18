@@ -1,11 +1,11 @@
 {
   "name": "paylink-backend",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "PayLink — frontend + backend একসাথে (Express + Firebase Admin, hardened)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test.cjs && node test-security.cjs"
+    "test": "node test.cjs && node test-security.cjs && node test-frontend.cjs"
   },
   "engines": {
     "node": ">=24.12.0"

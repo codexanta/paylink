@@ -30,7 +30,7 @@
             ".validate": "newData.isString() && newData.val().length <= 500"
           },
           "template": {
-            ".validate": "newData.isString() && newData.val().length <= 50"
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 50 && newData.val().matches(/^[a-zA-Z0-9_-]+$/)"
           },
           "skipTrx": {
             ".validate": "newData.isBoolean()"
@@ -95,7 +95,7 @@
             ".validate": "newData.isBoolean()"
           },
           "template": {
-            ".validate": "newData.isString() && newData.val().length <= 50"
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 50 && newData.val().matches(/^[a-zA-Z0-9_-]+$/)"
           },
           "id": {
             ".validate": "newData.isString() && newData.val() === $pid"
@@ -112,9 +112,10 @@
         }
       },
       "templates": {
-        ".read": true,
+        ".read": "auth != null",
         "$tpl": {
-          ".write": "auth != null && auth.uid === 'YOUR_ADMIN_UID_HERE'"
+          ".write": "auth != null && auth.uid === 'YOUR_ADMIN_UID_HERE'",
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length > 0 && newData.val().length <= 100000)"
         }
       },
       "txns": {

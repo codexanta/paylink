@@ -43,6 +43,7 @@ GET /v1/history?key=pk_live_xxxxxxxxxxxxxxxx
 | --- | --- |
 | `GET /v1/go` | ৬০ / মিনিট |
 | `POST /checkout/:id/live_check` | ৯০ / মিনিট |
+| `POST /checkout/:id/cancel` | ৩০ / মিনিট |
 | `POST /v1/webhook_sms` | ৬০ / মিনিট |
 | `GET /v1/history` | ৩০ / মিনিট |
 | `POST /v1/validate_token` | ১২০ / মিনিট |
@@ -137,11 +138,12 @@ GET /checkout/:payment_id
   "bkash_number": "017XXXXXXXX",
   "skipTrx": true,
   "expires_at": 1730000000000,
-  "return_url": "https://mysite.com/thanks"
+  "return_url": "https://mysite.com/thanks",
+  "cancel_token": "hmac_for_checkout_cancel"
 }
 ```
 
-`status`: `pending` | `paid` | `expired`
+`status`: `pending` | `paid` | `expired` | `canceled`. `template` key safe local renderer নির্বাচন করে (`classic` / `bkash_v1`).
 
 ---
 
@@ -169,6 +171,10 @@ Content-Type: application/json
 
 ```json
 { "status": "expired" }
+```
+
+```json
+{ "status": "canceled" }
 ```
 
 ```json
@@ -204,7 +210,7 @@ Auth: api_key (body-তে)
 | `device_id` | string | ✅ | প্রথম SMS-এ device bind হয়; পরে অন্য device থেকে এলে `403` |
 | `sender` | string | ✅ | ≤ ৩০ অক্ষর |
 | `message` | string | ✅ | ≤ ৩০০০ অক্ষর — অঙ্ক + TrxID + ক্রেডিট শব্দ (`received` / `cash in` / `পেয়েছেন` / `প্রাপ্ত`) থাকতে হবে |
-| `timestamp` | number | সুপারিশ | ms অথবা seconds — দুটোই চলবে |
+| `timestamp` | number | ✅ | ms অথবা seconds — দুটোই চলবে; missing/invalid, ৫ মিনিটের বেশি পুরনো বা বেশি future timestamp reject হবে |
 | `mode` | string | ❌ | ≤ ২০ অক্ষর |
 | `sms_id` | string | ❌ | ≤ ১০০ অক্ষর — duplicate SMS রোধে |
 
@@ -216,7 +222,23 @@ Auth: api_key (body-তে)
 { "ok": false, "error": "Invalid API Key!" }                                             // 403
 { "ok": false, "error": "Security Alert: Unauthorized Device ID!" }                      // 403
 { "ok": false, "error": "Empty message body" }                                           // 400 (সীমা ছাড়ালেও)
+{ "ok": false, "error": "Valid SMS timestamp required" }                                 // 400 — timestamp নেই/ভুল
+{ "ok": false, "error": "SMS is older than 5 minutes" }                                  // 400 — পুরনো SMS store হবে না
+{ "ok": false, "error": "Invalid SMS timestamp" }                                        // 400 — বেশি future timestamp
 ```
+
+> **৫ মিনিটের নিরাপত্তা:** webhook-এ timestamp validation device binding বা database write-এর আগে হয়। `live_check` ও paid transaction-এর সময়েও SMS age/invoice expiry আবার যাচাই হয়। APK-কে `timestamp` (seconds বা ms) অবশ্যই পাঠাতে হবে.
+
+### 4.5.1 Checkout Cancel
+
+```http
+POST /checkout/:id/cancel
+Content-Type: application/json
+
+{ "token": "checkout-response-theke-pawa-cancel_token" }
+```
+
+Checkout response-এর `cancel_token` দিয়ে pending invoice server-side transaction-এ cancel হয়। Paid invoice cancel করা যায় না; direct Firebase write করা হয় না.
 
 **ডিভাইস বাইন্ডিং ও রিসেট:** নতুন ফোনে যোগাতে হলে ড্যাশবোর্ড থেকে API key রিজেনারেট করুন, অথবা সার্ভার থেকে:
 

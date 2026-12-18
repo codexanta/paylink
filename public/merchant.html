@@ -6,22 +6,17 @@
   <title>PayLink Merchant Dashboard</title>
   <meta name="robots" content="noindex,nofollow" />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="/panel.css">
+
+  <script src="/config.js"></script>
 
   <!-- FIREBASE AUTH SDK -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendEmailVerification } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendEmailVerification, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyCzpE8kCWlqe_GTMTkIxAfEdmZKE4tB-cY",
-      authDomain: "fifa-score-e40b2.firebaseapp.com",
-      databaseURL: "https://fifa-score-e40b2-default-rtdb.firebaseio.com",
-      projectId: "fifa-score-e40b2",
-      storageBucket: "fifa-score-e40b2.firebasestorage.app",
-      messagingSenderId: "184413074538",
-      appId: "1:184413074538:web:36478b7235c22673120613"
-    };
+    const firebaseConfig = window.PL_CONFIG && window.PL_CONFIG.firebaseConfig;
+    if (!firebaseConfig) throw new Error("Firebase config missing from /config.js");
 
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
@@ -31,8 +26,9 @@
     window.fbSignUp = createUserWithEmailAndPassword;
     window.fbSignOut = signOut;
     window.fbSendVerify = sendEmailVerification;
+    window.fbOnAuthStateChanged = onAuthStateChanged;
   </script>
-<script src="/config.js"></script></head>
+</head>
 <body>
   <!-- HOME -->
   <div id="v-home" class="wrap hidden">
@@ -57,8 +53,8 @@
     <label>পাসওয়ার্ড</label>
     <input id="loginPass" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
     <button class="btn btn-rose btn-full" id="loginBtn" type="submit">লগইন করুন</button>
-    <p class="sub" style="text-align:center;margin-top:14px">অ্যাকাউন্ট নেই? <a href="#register">খুলুন</a></p>
-  <a class="preview" href="demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
+    <p class="sub" style="text-align:center;margin-top:14px">অ্যাকাউন্ট নেই? <a href="/merchant/register">খুলুন</a></p>
+  <a class="preview" href="/demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
 
   <!-- REGISTER -->
   <form id="v-register" class="card narrow hidden" onsubmit="return doRegister(event)" autocomplete="on">
@@ -74,8 +70,8 @@
     <label>বিকাশ/নগদ নাম্বার</label>
     <input pattern="01[3-9][0-9]{8}" id="regBkash" name="tel" type="tel" placeholder="019XXXXXXXX" required autocomplete="tel" />
     <button class="btn btn-rose btn-full" id="regBtn" type="submit">অ্যাকাউন্ট তৈরি করুন</button>
-    <p class="sub" style="text-align:center;margin-top:14px">আগেই অ্যাকাউন্ট আছে? <a href="#login">লগইন</a></p>
-  <a class="preview" href="demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
+    <p class="sub" style="text-align:center;margin-top:14px">আগেই অ্যাকাউন্ট আছে? <a href="/merchant/login">লগইন</a></p>
+  <a class="preview" href="/demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
 
   <!-- APP / DASHBOARD -->
   <div id="v-app" class="wrap hidden">
@@ -205,9 +201,10 @@
   </div>
 
 <script>
-const RTDB = "https://fifa-score-e40b2-default-rtdb.firebaseio.com/paylink";
+const RTDB = (window.PL_CONFIG && window.PL_CONFIG.rtdb) || "";
 
-function myUid(){ return (window.fbAuth && window.fbAuth.currentUser && window.fbAuth.currentUser.uid) || localStorage.getItem("pl_uid") || ""; }
+// Firebase Auth-ই একমাত্র identity source; localStorage থেকে uid নেওয়া হবে না.
+function myUid(){ return (window.fbAuth && window.fbAuth.currentUser && window.fbAuth.currentUser.uid) || ""; }
 function copy(id){
   const el = document.getElementById(id);
   navigator.clipboard.writeText(el.innerText || el.value);
@@ -215,13 +212,16 @@ function copy(id){
 }
 function showErr(id, m){ const e = document.getElementById(id); e.textContent = m || ""; e.classList.toggle("show", !!m); }
 
-// Firebase module script deferred — তাই প্রয়োজনে অপেক্ষা করে
+// Firebase module script deferred — auth ready না হওয়া পর্যন্ত অপেক্ষা করব
 async function plAuth(){
   for (let i = 0; i < 100 && !window.fbAuth; i++) await new Promise(r => setTimeout(r, 50));
-  return window.fbAuth || null;
+  const auth = window.fbAuth || null;
+  if (auth && typeof auth.authStateReady === "function") await auth.authStateReady();
+  return auth;
 }
 
 async function rtdb(path, method="GET", body=null){
+  if (!RTDB) throw Error("Firebase RTDB config missing from /config.js");
   const [p, q] = path.split("?");
   const params = [];
   if (q) params.push(q);
@@ -244,9 +244,9 @@ async function doLogin(e){
   btn.disabled = true; btn.innerText = "লগইন হচ্ছে...";
   if (!window.fbSignIn) { btn.disabled=false;btn.innerText="আবার চেষ্টা করুন";showErr("loginErr", "Firebase এখনো লোড হয়নি — পেজ একবার রিলোড করুন।"); return false; }
   try {
-    const cred = await window.fbSignIn(window.fbAuth, email, pass);
-    localStorage.setItem("pl_uid", cred.user.uid);
-    go("app");
+    await window.fbSignIn(window.fbAuth, email, pass);
+    // Auth state change/render এবং clean History API route — #login/#register থাকবে না
+    navigate("/merchant/dashboard", true);
   } catch(err) {
     showErr("loginErr", "ইমেইল বা পাসওয়ার্ড ভুল!");
     btn.disabled = false; btn.innerText = "লগইন করুন";
@@ -267,13 +267,12 @@ async function doRegister(e){
   try {
     const cred = await window.fbSignUp(window.fbAuth, email, pass);
     const uid = cred.user.uid;
-    localStorage.setItem("pl_uid", uid);
     const pk = "pk_live_" + Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2,'0')).join('');
     const profile = { id: uid, name, email, bkashNumber: num, pkKey: pk, successUrl: "", skipTrx: true, template: "classic" };
     await rtdb(`/users/${uid}`, "PUT", profile);
     await rtdb(`/apikeys/${pk}`, "PUT", { userId: uid });
     alert("অ্যাকাউন্ট সফলভাবে তৈরি হয়েছে!");
-    go("app");
+    navigate("/merchant/dashboard", true);
   } catch(err) {
     showErr("regErr", err.message);
     btn.disabled = false; btn.innerText = "অ্যাকাউন্ট তৈরি করুন";
@@ -281,18 +280,59 @@ async function doRegister(e){
   return false;
 }
 
-async function logout(){await 
-  window.fbSignOut(window.fbAuth);
-  localStorage.removeItem("pl_uid");location.replace("/merchant.html#login");location.reload();return;
-  location.hash = "login";
-  render();
+async function logout(){
+  try {
+    const auth = await plAuth();
+    if (auth) await window.fbSignOut(auth);
+  } finally {
+    localStorage.removeItem("pl_uid"); // পুরনো key পরিষ্কার, authentication নয়
+    navigate("/merchant/login", true);
+  }
 }
 
-function esc(x){const a=document.createElement("span");a.textContent=x;return a.innerHTML} window.onunhandledrejection=e=>{shopOk.textContent="";alert(e.reason?.message||"আবার চেষ্টা করুন")};async function loadDash(){
-  // আসল লগইন uid নিশ্চিত করা (localStorage-এ পুরনো uid থেকে যেত)
+function esc(x){const a=document.createElement("span");a.textContent=x;return a.innerHTML}
+window.onunhandledrejection = e => {
+  const box = document.getElementById("shopOk");
+  if (box) box.textContent = "";
+  alert(e.reason?.message || "আবার চেষ্টা করুন");
+};
+async function loadTemplateOptions(selected){
+  const select = document.getElementById("selTemplate");
+  const defaults = [["classic", "Template 1 (Classic / সাধারণ)"], ["bkash_v1", "Template 2 (bKash Gateway / ৩-স্টেপ)"]];
+  let entries = defaults;
+  try {
+    // RTDB paylink/templates folder থেকে live list; raw HTML কখনও সরাসরি execute করা হয় না
+    const templates = await rtdb("/templates") || {};
+    const liveEntries = templates && typeof templates === "object" ? Object.entries(templates).filter(([key, value]) =>
+      /^[a-zA-Z0-9_-]{1,50}$/.test(key) && (typeof value === "string" || (value && typeof value === "object"))
+    ) : [];
+    if (liveEntries.length) entries = liveEntries;
+  } catch(e) {
+    // RTDB unavailable হলেও classic/bkash_v1 ব্যবহারযোগ্য থাকবে
+  }
+  const labels = { classic: "Template 1 (Classic / সাধারণ)", bkash_v1: "Template 2 (bKash Gateway / ৩-স্টেপ)" };
+  const safeKeys = Object.keys((window.PL_CONFIG && window.PL_CONFIG.templatePages) || {});
+  select.replaceChildren();
+  for (const [key, value] of entries) {
+    const option = document.createElement("option");
+    option.value = key;
+    const label = labels[key] || (value && typeof value === "object" && (value.label || value.name)) || key;
+    option.textContent = label + (safeKeys.includes(key) ? "" : " — Classic fallback");
+    select.appendChild(option);
+  }
+  const wanted = selected || "classic";
+  if (![...select.options].some(option => option.value === wanted)) {
+    const option = document.createElement("option");
+    option.value = wanted; option.textContent = wanted; select.appendChild(option);
+  }
+  select.value = wanted;
+}
+
+async function loadDash(){
+  // Firebase auth state থেকেই আসল uid নিশ্চিত করা
   const auth = await plAuth();
-  await auth?.authStateReady(); const realUid = auth && auth.currentUser && auth.currentUser.uid;
-  if (!realUid) { localStorage.removeItem("pl_uid"); go("login"); return; }
+  const realUid = auth && auth.currentUser && auth.currentUser.uid;
+  if (!realUid) { localStorage.removeItem("pl_uid"); navigate("/merchant/login", true); return; }
   const uid = realUid;
   const user = await rtdb(`/users/${uid}`) || {};
   document.getElementById("who").textContent = user.name || user.email || "";
@@ -307,7 +347,7 @@ function esc(x){const a=document.createElement("span");a.textContent=x;return a.
   document.getElementById("merchantSuccessUrl").value = user.successUrl || "";
   document.getElementById("merchantDomain").value = user.allowedDomain || "";
   document.getElementById("merchantWebhook").value = user.webhookUrl || "";
-  document.getElementById("selTemplate").value = user.template || "classic";
+  await loadTemplateOptions(user.template || "classic");
   document.getElementById("skipTrx").checked = user.skipTrx !== false;
 
   // সরাসরি রেন্ডার লাইভ ব্যাকএন্ড ডোমেইন (config.js থেকে)
@@ -363,6 +403,7 @@ async function sendVerify(){
 async function saveShopSettings() {
   shopOk.textContent = "সেভ হচ্ছে...";
   const uid = myUid();
+  if (!uid) { shopOk.textContent = "আবার লগইন করুন"; return; }
   const name = document.getElementById("merchantNameInput").value.trim();
   const bkashNumber = bkash.value.trim();
   const merchantLogo = document.getElementById("merchantLogo").value.trim();
@@ -372,7 +413,9 @@ async function saveShopSettings() {
   const template = document.getElementById("selTemplate").value;
   const skipTrx = document.getElementById("skipTrx").checked;
 
-  if(!/^01[3-9]\d{8}$/.test(bkashNumber)||[merchantLogo,successUrl,webhookUrl].some(v=>v&&!/^https:\/\//i.test(v)))return shopOk.textContent="নম্বর ও HTTPS লিংক যাচাই করুন"; await rtdb(`/users/${uid}`, "PATCH", { name, bkashNumber, merchantLogo, successUrl, allowedDomain, webhookUrl, template, skipTrx });
+  if(!/^01[3-9]\d{8}$/.test(bkashNumber)||[merchantLogo,successUrl,webhookUrl].some(v=>v&&!/^https:\/\//i.test(v)))return shopOk.textContent="নম্বর ও HTTPS লিংক যাচাই করুন";
+  if(!/^[a-zA-Z0-9_-]{1,50}$/.test(template))return shopOk.textContent="টেমপ্লেট নাম যাচাই করুন";
+  await rtdb(`/users/${uid}`, "PATCH", { name, bkashNumber, merchantLogo, successUrl, allowedDomain, webhookUrl, template, skipTrx });
   shopOk.textContent = "✓ সেটিংস সফলভাবে সংরক্ষিত হয়েছে!";
   setTimeout(() => shopOk.textContent = "", 3000);
   loadDash();
@@ -384,6 +427,7 @@ async function testPay(){
   const amount = Number(document.getElementById("testAmt").value);
   if(!Number.isInteger(amount)||amount>25000 || amount < 1) return showErr("testErr", "সঠিক টাকার পরিমাণ দিন");
   const uid = myUid();
+  if (!uid) return showErr("testErr", "আবার লগইন করুন");
   const user = await rtdb(`/users/${uid}`) || {};
   if(!/^01[3-9]\d{8}$/.test(user.bkashNumber))return showErr("testErr","সঠিক ওয়ালেট নম্বর সেট করুন"); const pid="pay_"+crypto.randomUUID();
 
@@ -392,7 +436,7 @@ async function testPay(){
     merchant_name: user.name || "Shop",
     bkashNumber: user.bkashNumber || "",
     skipTrx: user.skipTrx !== false,
-    template: user.template || "classic",
+    template: /^[a-zA-Z0-9_-]{1,50}$/.test(user.template || "") ? user.template : "classic",
     merchantLogo: user.merchantLogo || "",
     orderId: "TEST_" + Date.now(),
     amount: amount,
@@ -405,21 +449,65 @@ async function testPay(){
   loadDash();
 }
 
-function go(name){ location.hash = name; }
-function render(){
-  if(!location.hash || location.hash==="#home") return location.replace("/");
-  const h = (location.hash || "#home").replace("#", "");
-  const authed = !!myUid();
-  let r = h;
-  if(authed && (h === "home" || h === "login" || h === "register")) r = "app";
-  if(!authed && h === "app") r = "login";
-  ["home","login","register","app"].forEach(n => document.getElementById("v-" + n).classList.toggle("hidden", n !== r));
-  if(r === "app") loadDash();
+function routeFor(name){
+  return { login: "/merchant/login", register: "/merchant/register", app: "/merchant/dashboard" }[name] || "/merchant/login";
 }
+function requestedRoute(){
+  // পুরনো merchant.html#login / #register লিংকও clean route-এ convert হবে
+  const hash = location.hash.replace(/^#/, "");
+  if (["login", "register", "app"].includes(hash)) return routeFor(hash);
+  const path = location.pathname.length > 1 ? location.pathname.replace(/\/+$/, "") : location.pathname;
+  if (path === "/merchant/dashboard") return "/merchant/dashboard";
+  if (path === "/merchant/register") return "/merchant/register";
+  return "/merchant/login";
+}
+function navigate(path, replace = false){
+  if (path === "/") { location.href = "/"; return; }
+  if (replace) history.replaceState({}, "", path);
+  else history.pushState({}, "", path);
+  render();
+}
+function go(name){
+  if (name === "home") { location.href = "/"; return; }
+  navigate(routeFor(name));
+}
+let renderVersion = 0;
+async function render(){
+  const version = ++renderVersion;
+  const auth = await plAuth();
+  if (version !== renderVersion) return;
+  if (!auth) {
+    document.getElementById("v-login").classList.remove("hidden");
+    showErr("loginErr", "Firebase লোড হয়নি — পেজ রিলোড করুন");
+    return;
+  }
+  const authed = !!auth.currentUser;
+  let route = requestedRoute();
+  if (authed && (route === "/merchant/login" || route === "/merchant/register")) route = "/merchant/dashboard";
+  if (!authed && route === "/merchant/dashboard") route = "/merchant/login";
+
+  // Address bar থেকে #login/#register/#app মুছে clean URL রাখব
+  if (location.pathname + location.hash !== route) history.replaceState({}, "", route);
+  const view = route === "/merchant/dashboard" ? "app" : route === "/merchant/register" ? "register" : "login";
+  ["home", "login", "register", "app"].forEach(name =>
+    document.getElementById("v-" + name).classList.toggle("hidden", name !== view)
+  );
+  if (view === "app") await loadDash();
+}
+window.addEventListener("popstate", render);
 window.addEventListener("hashchange", render);
-// module script deferred — তাই DOMContentLoaded-এর পর render(), নাহলে fbAuth তৈরি হয়নি
-if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", render);
-else render();
+let authStarted = false;
+async function initAuth(){
+  if (authStarted) return;
+  authStarted = true;
+  const auth = await plAuth();
+  if (!auth) return render();
+  if (window.fbOnAuthStateChanged) window.fbOnAuthStateChanged(auth, () => render());
+  await render();
+}
+// module script deferred — DOM ready-এর পর auth listener ও initial render
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initAuth);
+else initAuth();
 </script>
 <script>function tab(n){document.querySelectorAll('aside button').forEach((b,i)=>{b.classList.toggle('active',n===i);if(n===i)document.getElementById('heading').textContent=b.textContent});document.querySelector('.stats').hidden=n!==0;document.querySelectorAll('#v-app h2').forEach((h,i)=>h.hidden=h.nextElementSibling.hidden=([5,3,4,1,2][i] !== (n||2)));window.scrollTo(0,0)}tab(0)</script></body>
 </html>

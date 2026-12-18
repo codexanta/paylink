@@ -34,8 +34,8 @@
     <label>পাসওয়ার্ড</label>
     <input id="loginPass" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
     <button class="btn btn-rose btn-full" id="loginBtn" type="submit">লগইন করুন</button>
-    <p class="sub" style="text-align:center;margin-top:14px">অ্যাকাউন্ট নেই? <a href="#register">খুলুন</a></p>
-  <a class="preview" href="demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
+    <p class="sub" style="text-align:center;margin-top:14px">অ্যাকাউন্ট নেই? <a href="/merchant/register">খুলুন</a></p>
+  <a class="preview" href="/demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
 
   <!-- REGISTER -->
   <form id="v-register" class="card narrow hidden" onsubmit="return doRegister(event)" autocomplete="on">
@@ -51,8 +51,8 @@
     <label>বিকাশ/নগদ নাম্বার</label>
     <input id="regBkash" name="tel" type="tel" placeholder="019XXXXXXXX" required autocomplete="tel" />
     <button class="btn btn-rose btn-full" id="regBtn" type="submit">অ্যাকাউন্ট তৈরি করুন</button>
-    <p class="sub" style="text-align:center;margin-top:14px">আগেই অ্যাকাউন্ট আছে? <a href="#login">লগইন</a></p>
-  <a class="preview" href="demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
+    <p class="sub" style="text-align:center;margin-top:14px">আগেই অ্যাকাউন্ট আছে? <a href="/merchant/login">লগইন</a></p>
+  <a class="preview" href="/demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
 
   <!-- APP / DASHBOARD -->
   <div id="v-app" class="wrap">
@@ -60,7 +60,7 @@
       <div class="brand" id="heading">ড্যাশবোর্ড</div>
       <div>
         <span id="who" class="sub" style="margin-right:8px"></span>
-        <button class="btn btn-ghost" type="button" onclick="location.href='/merchant.html#login'">লগইন</button>
+        <button class="btn btn-ghost" type="button" onclick="location.href='/merchant/login'">লগইন</button>
       </div>
     </div>
 
