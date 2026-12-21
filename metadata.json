@@ -1,0 +1,6 @@
+{
+  "name": "PayLink",
+  "description": "Automated bKash/Nagad/Rocket payment gateway with duplicate TrxID prevention, live auto-checking checkout, and signed merchant webhook/IPN wallet delivery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

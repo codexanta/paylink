@@ -30,7 +30,7 @@
             ".validate": "newData.isString() && newData.val().length <= 500"
           },
           "template": {
-            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 50 && newData.val().matches(/^[a-zA-Z0-9_-]+$/)"
+            ".validate": "newData.isString() && (newData.val() === 'classic' || newData.val() === 'bkash_v1')"
           },
           "skipTrx": {
             ".validate": "newData.isBoolean()"
@@ -60,15 +60,15 @@
       },
       "payments": {
         ".read": "auth != null && query.orderBy == 'userId' && query.equalTo == auth.uid",
-        ".indexOn": "userId",
+        ".indexOn": ["userId", "orderId", "trxId", "status"],
         "$pid": {
           ".read": false,
-          ".write": false,
+          ".write": "auth != null && !data.exists() && newData.child('userId').val() === auth.uid && newData.child('status').val() === 'pending' && newData.child('id').val() === $pid && newData.child('expiresAt').val() > now && newData.child('expiresAt').val() <= now + 600000",
           "userId": {
             ".validate": "newData.val() === auth.uid"
           },
           "status": {
-            ".validate": "newData.isString() && newData.val().length <= 20"
+            ".validate": "newData.isString() && (newData.val() === 'pending' || newData.val() === 'paid' || newData.val() === 'expired')"
           },
           "amount": {
             ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000 && (!data.exists() || newData.val() === data.val())"
@@ -77,6 +77,9 @@
             ".validate": "newData.isNumber()"
           },
           "orderId": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "customerId": {
             ".validate": "newData.isString() && newData.val().length <= 100"
           },
           "merchant_name": {
@@ -91,17 +94,50 @@
           "successUrl": {
             ".validate": "newData.isString() && newData.val().length <= 500"
           },
+          "webhookUrl": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "webhookStatus": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "webhookAttempts": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "webhookLastCode": {
+            ".validate": "newData.isNumber()"
+          },
+          "webhookLastError": {
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          },
+          "webhookDeliveredAt": {
+            ".validate": "newData.isNumber()"
+          },
           "skipTrx": {
             ".validate": "newData.isBoolean()"
           },
           "template": {
-            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 50 && newData.val().matches(/^[a-zA-Z0-9_-]+$/)"
+            ".validate": "newData.isString() && (newData.val() === 'classic' || newData.val() === 'bkash_v1')"
           },
           "id": {
             ".validate": "newData.isString() && newData.val() === $pid"
           },
           "payment_id": {
             ".validate": "newData.isString() && newData.val() === $pid"
+          },
+          "trxId": {
+            ".validate": "newData.isString() && newData.val().length <= 32"
+          },
+          "sender": {
+            ".validate": "newData.isString() && newData.val().length <= 20"
+          },
+          "token": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "return_url": {
+            ".validate": "newData.isString() && newData.val().length <= 1500"
+          },
+          "paidAt": {
+            ".validate": "newData.isNumber() && newData.val() > 0"
           },
           "createdAt": {
             ".validate": "newData.isNumber() && newData.val() > 0"
@@ -112,13 +148,24 @@
         }
       },
       "templates": {
-        ".read": "auth != null",
+        ".read": true,
         "$tpl": {
-          ".write": "auth != null && auth.uid === 'YOUR_ADMIN_UID_HERE'",
-          ".validate": "!newData.exists() || (newData.isString() && newData.val().length > 0 && newData.val().length <= 100000)"
+          ".write": false
         }
       },
       "txns": {
+        ".read": false,
+        ".write": false
+      },
+      "usedTrx": {
+        ".read": false,
+        ".write": false
+      },
+      "usedTrxGlobal": {
+        ".read": false,
+        ".write": false
+      },
+      "usedSms": {
         ".read": false,
         ".write": false
       },

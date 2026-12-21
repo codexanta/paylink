@@ -4,7 +4,7 @@
 
 | সংস্করণ | সমর্থন |
 | --- | --- |
-| 3.2.x (current) | ✅ |
+| 3.x (current) | ✅ |
 | < 3.0 (RC/InfinityFree era) | ❌ — আপগ্রেড করুন |
 
 ## দুর্বলতা জানানোর নিয়ম
@@ -20,20 +20,9 @@
 **আছে না (known limitations — এগুলো দুর্বলতা হিসেবে গণ্য হবে না):**
 
 - SMS ভিত্তিক যাচাই মূলত অন্তর্নিহিত trust model — SMS কখনো ব্যাংকের প্রমাণ নয়; বড় মূল্যে official provider verification ব্যবহার করুন।
-- APK-কে valid `timestamp` পাঠাতে হবে; missing/old/future SMS reject হয়। timestamp client-supplied হওয়ায় API key/device security বজায় রাখা জরুরি।
-- RTDB-এর raw HTML template execute করা হয় না; only safe local renderers (`pay.html`, `bkashv1.html`) ব্যবহার হয়।
-- `skipTrx` মোডে শুধু sender number দিয়ে match — একই অঙ্কের ৫ মিনিটের আসল SMS জানা থাকলে ঝুঁকি আছে; TrxID বাধ্যতামূলক রাখুন.
+- `skipTrx` মোডে শুধু sender number দিয়ে match — একই অঙ্কের ৫ মিনিটের আসল SMS জানা থাকলে ঝুঁকি আছে; TrxID বাধ্যতামূলক রাখুন।
 - Render free tier-এ single instance — rate limit in-memory।
 - আপনার Firebase project, service account key ও Render env-এর নিরাপত্তা আপনার দায়িত্ব (key কখনো commit করবেন না)।
-
-## Google “dangerous site” warning
-
-Code change বা Privacy Policy/Terms page যোগ করলে Google-এর warning নিজে সরে যায় না। Warning-এর exact category/example URL জানতে Google Search Console → **Security & Manual actions → Security issues** দেখুন। Malware, phishing/deceptive content, unsafe redirect বা third-party script থাকলে আগে those issue fix করুন, তারপর clean build deploy করে Google review request করুন।
-
-- Domain/URL status: https://transparencyreport.google.com/safe-browsing/search
-- Search Console: https://search.google.com/search-console/about
-- নতুন domain বা আলাদা hosting link warning আবার আসতে পারে; Google review/propagation সময় নিতে পারে।
-- Warning page bypass করার পরামর্শ দেওয়া হয় না।
 
 ## নিরাপত্তা সংক্রান্ত প্রশ্ন
 

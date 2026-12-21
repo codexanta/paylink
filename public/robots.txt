@@ -4,5 +4,11 @@ Disallow: /api.php
 Disallow: /data/
 Disallow: /v1/
 Disallow: /checkout/
+Disallow: /pay
+Disallow: /pay/
+Disallow: /login
+Disallow: /register
+Disallow: /dashboard
+Disallow: /merchant
 Disallow: /merchant.html
 Disallow: /pay.html

@@ -1,179 +1,540 @@
 <!doctype html>
 <html lang="bn">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="robots" content="noindex,nofollow">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>PayLink Checkout</title>
-  <link rel="stylesheet" href="/panel.css">
-  <script src="/config.js"></script>
-  <style>
-    .checkout-note{font-size:13px;color:#696782;line-height:1.6;margin:10px 0}
-    .checkout-error{color:#b12952;font-size:14px;margin-top:12px}
-    #details{line-height:1.8;margin:16px 0}
-    #msg{min-height:24px;margin-top:14px}
-  </style>
+  <meta name="robots" content="noindex,nofollow" />
+  <link rel="stylesheet" href="/panel.css" />
 </head>
 <body>
-<main class="card narrow">
-  <b class="brand">PayLink</b>
-  <p class="checkout-note" role="note"><b>থার্ড-পার্টি চেকআউট:</b> PayLink একটি স্বাধীন সেবা; এটি bKash-এর অফিসিয়াল পেজ নয়। মার্চেন্টের নম্বর যাচাই করুন।</p>
-  <h2 id="shop">পেমেন্ট লোড হচ্ছে…</h2>
-  <div id="notice" class="checkout-note"></div>
-  <div id="details"></div>
-  <form hidden id="verify">
-    <label id="hint"></label>
-    <input id="ref" required maxlength="16" autocomplete="off">
-    <button class="btn btn-full" type="submit">পেমেন্ট যাচাই করুন</button>
-  </form>
-  <p role="status" id="msg"></p>
-  <div id="error" class="checkout-error" role="alert"></div>
-  <a hidden id="back">মার্চেন্টের সাইটে ফিরুন →</a>
-</main>
-<script>
-(() => {
-  const params = new URLSearchParams(location.search);
-  const pid = params.get('p') || params.get('payment_id') || '';
-  const forceClassic = params.get('classic') === '1';
-  const checkoutUrl = '/checkout/' + encodeURIComponent(pid);
-  const verify = document.getElementById('verify');
-  const ref = document.getElementById('ref');
-  const msg = document.getElementById('msg');
-  const error = document.getElementById('error');
-  const back = document.getElementById('back');
-  let skip = false;
-  let current = null;
+  <div id="shell" class="checkout-shell">
+    <main class="checkout-card">
+      <div class="checkout-header">
+        <div class="checkout-merchant">
+          <img id="merchantLogo" class="checkout-logo hidden" alt="Logo" />
+          <div>
+            <h1 id="shop">পেমেন্ট লোড হচ্ছে…</h1>
+            <small id="orderLabel">অর্ডার যাচাই চলছে</small>
+          </div>
+        </div>
+        <div class="checkout-amount">
+          <small>মোট টাকা</small>
+          <b id="amtBadge">৳ —</b>
+        </div>
+      </div>
 
-  function showError(text) {
-    error.textContent = text || '';
-  }
+      <div class="checkout-body">
+        <div id="timerWrap" class="hidden">
+          <div class="timer-row">
+            <span>বাকি সময়</span>
+            <b id="timerText">05:00</b>
+          </div>
+          <div class="timer-bar"><span id="timerFill" style="width:100%"></span></div>
+        </div>
 
-  function safeHttpsUrl(value) {
-    if (typeof value !== 'string' || !value.trim()) return null;
-    try {
-      const url = new URL(value);
-      if (url.protocol !== 'https:' || !url.hostname || url.username || url.password) return null;
-      return url;
-    } catch { return null; }
-  }
+        <div id="payBox" class="pay-info-box hidden">
+          <div class="pay-row">
+            <div>
+              <small class="sub">বিকাশ/নগদ নম্বর (Send Money / Cash In)</small>
+              <div class="mono" style="font-size:17px;font-weight:700" id="payNum">—</div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="copyNumBtn">কপি</button>
+          </div>
+          <div class="pay-row">
+            <div>
+              <small class="sub">সঠিক পরিমাণ</small>
+              <div style="font-size:17px;font-weight:700" id="payAmt">৳ —</div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="copyAmtBtn">কপি</button>
+          </div>
+        </div>
 
-  function localTemplateUrl(value) {
-    if (typeof value !== 'string' || !value.trim() || !location.origin) return null;
-    try {
-      const url = new URL(value, location.origin);
-      if (url.origin !== location.origin || url.username || url.password) return null;
-      if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-      return url;
-    } catch { return null; }
-  }
+        <ol id="stepsList" class="steps-list hidden">
+          <li>উপরের নম্বরে ঠিক <b>৳<span id="stepAmt">—</span></b> Send Money অথবা Cash In করুন।</li>
+          <li id="stepTwo">পেমেন্ট শেষে প্রাপ্ত <b>TrxID</b> নিচে বসান।</li>
+          <li>আমাদের সিস্টেম প্রতি সেকেন্ডে অটোমেটিক SMS যাচাই করে পেমেন্ট সফল করবে।</li>
+        </ol>
 
-  async function request(url, options) {
-    const response = await fetch(url, options);
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || 'সংযোগ ব্যর্থ। আবার চেষ্টা করুন।');
-    return data;
-  }
+        <form id="verifyForm" class="hidden" novalidate>
+          <label id="hint" for="refInput">Transaction ID (TrxID)</label>
+          <input id="refInput" autocomplete="off" maxlength="24" placeholder="যেমন: ABC1234567" />
+          <div id="inputErr" class="err"></div>
+          <button type="submit" id="submitBtn" class="btn btn-full btn-primary-checkout">
+            পেমেন্ট যাচাই করুন
+          </button>
+        </form>
 
-  function showPaid(data) {
-    verify.hidden = true;
-    msg.textContent = '✓ পেমেন্ট সফল';
-    showError('');
-    back.hidden = true;
-    back.removeAttribute('href');
-    const returnUrl = safeHttpsUrl(data.return_url);
-    if (returnUrl) {
-      back.href = returnUrl.toString();
-      back.hidden = false;
-    } else if (data.return_url) {
-      showError('ফিরতি লিংক নিরাপদ নয়, তাই মার্চেন্টের সাইটে সরাসরি ফেরা হবে না।');
+        <div id="statusBox" class="live-status hidden" role="status" aria-live="polite">
+          <span id="pulseDot" class="pulse-dot hidden"></span>
+          <span id="statusText"></span>
+        </div>
+
+        <div id="paidDetails" class="pay-info-box hidden" style="margin-top:14px">
+          <div class="pay-row">
+            <span class="sub">TrxID</span>
+            <b class="mono" id="paidTrx">—</b>
+          </div>
+          <div class="pay-row">
+            <span class="sub">অর্ডার আইডি</span>
+            <b class="mono" id="paidOrder">—</b>
+          </div>
+          <div class="pay-row">
+            <span class="sub">ওয়েবহুক (IPN) স্ট্যাটাস</span>
+            <span id="paidWebhook" class="badge">sent</span>
+          </div>
+        </div>
+
+        <a id="backBtn" class="btn btn-emerald btn-full hidden" href="#">
+          মার্চেন্টের সাইটে ফিরুন →
+        </a>
+        <div id="redirectHint" class="sub hidden" style="text-align:center;font-size:13px;margin-top:8px"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const pathMatch = location.pathname.match(/^\/pay\/([^/?#]+)\/?$/);
+    let pid = '';
+    if (pathMatch) {
+      try { pid = decodeURIComponent(pathMatch[1]); } catch { pid = pathMatch[1]; }
     }
-  }
+    if (!pid) pid = new URLSearchParams(location.search).get('p') || '';
+    const API_URL = '/checkout/' + encodeURIComponent(pid);
+    const POLL_INTERVAL_MS = 1500; // Live auto-check every 1.5 seconds
 
-  async function check() {
-    if (!current || current.status !== 'pending') return;
-    verify.hidden = true;
-    msg.textContent = 'যাচাই চলছে…';
-    showError('');
-    const value = ref.value.trim();
-    const body = skip && /^01[3-9]\d{8}$/.test(value)
-      ? { sender_number: value }
-      : { trx_id: value };
-    try {
-      const data = await request(checkoutUrl + '/live_check', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      current = Object.assign({}, current, data);
-      if (data.status === 'paid') return showPaid(data);
-      if (data.status === 'expired') {
-        msg.textContent = 'লিংকের মেয়াদ শেষ';
+    const shell = document.getElementById('shell');
+    const shopEl = document.getElementById('shop');
+    const orderLabel = document.getElementById('orderLabel');
+    const merchantLogo = document.getElementById('merchantLogo');
+    const amtBadge = document.getElementById('amtBadge');
+    const timerWrap = document.getElementById('timerWrap');
+    const timerText = document.getElementById('timerText');
+    const timerFill = document.getElementById('timerFill');
+    const payBox = document.getElementById('payBox');
+    const payNum = document.getElementById('payNum');
+    const payAmt = document.getElementById('payAmt');
+    const stepsList = document.getElementById('stepsList');
+    const stepAmt = document.getElementById('stepAmt');
+    const stepTwo = document.getElementById('stepTwo');
+    const verifyForm = document.getElementById('verifyForm');
+    const hint = document.getElementById('hint');
+    const refInput = document.getElementById('refInput');
+    const inputErr = document.getElementById('inputErr');
+    const submitBtn = document.getElementById('submitBtn');
+    const statusBox = document.getElementById('statusBox');
+    const pulseDot = document.getElementById('pulseDot');
+    const statusText = document.getElementById('statusText');
+    const paidDetails = document.getElementById('paidDetails');
+    const paidTrx = document.getElementById('paidTrx');
+    const paidOrder = document.getElementById('paidOrder');
+    const paidWebhook = document.getElementById('paidWebhook');
+    const backBtn = document.getElementById('backBtn');
+    const redirectHint = document.getElementById('redirectHint');
+    const toastEl = document.getElementById('toast');
+
+    let skipTrx = false;
+    let expiresAt = 0;
+    let createdTotalMs = 5 * 60 * 1000;
+    let serverOffsetMs = 0;
+    let pollTimer = null;
+    let countdownTimer = null;
+    let redirectTimer = null;
+    let inFlight = false;
+    let isTerminal = false;
+    let activePayload = null;
+    let merchantOrderId = '';
+    let merchantAmount = '';
+
+    function showToast(msg, type = 'success') {
+      toastEl.textContent = msg;
+      toastEl.className = 'toast ' + type;
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => toastEl.classList.add('hidden'), 2400);
+    }
+
+    function setStatus(text, kind = 'live', showPulse = false) {
+      statusBox.classList.remove('hidden', 'ok-box', 'err-box', 'warn-box');
+      if (kind === 'ok') statusBox.classList.add('ok-box');
+      if (kind === 'err') statusBox.classList.add('err-box');
+      if (kind === 'warn') statusBox.classList.add('warn-box');
+      pulseDot.classList.toggle('hidden', !showPulse);
+      statusText.textContent = text;
+    }
+
+    function setInputError(msg) {
+      inputErr.textContent = msg || '';
+      inputErr.classList.toggle('show', Boolean(msg));
+    }
+
+    let reqSeq = 0;
+
+    function toEnglishDigits(str) {
+      const map = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
+      return String(str || '').replace(/[০-৯]/g, d => map[d]);
+    }
+
+    function normalizePhoneInput(raw) {
+      const digits = toEnglishDigits(raw).replace(/\D/g, '');
+      const last11 = digits.slice(-11);
+      return /^01[3-9]\d{8}$/.test(last11) ? last11 : '';
+    }
+
+    function normalizeTrxInput(raw) {
+      const clean = String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      return clean.length >= 6 && clean.length <= 24 ? clean : '';
+    }
+
+    function buildPayload(rawValue) {
+      const v = String(rawValue || '').trim();
+      if (!v) return null;
+      if (skipTrx) {
+        const phone = normalizePhoneInput(v);
+        if (phone) return { sender_number: phone };
+      }
+      const trx = normalizeTrxInput(v);
+      if (trx) return { trx_id: trx };
+      return null;
+    }
+
+    function stopPolling() {
+      if (pollTimer) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    function stopCountdown() {
+      if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+    }
+
+    function startCountdown() {
+      stopCountdown();
+      const tick = () => {
+        if (isTerminal) return stopCountdown();
+        const now = Date.now() + serverOffsetMs;
+        const leftMs = Math.max(0, expiresAt - now);
+        const secs = Math.floor(leftMs / 1000);
+        const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+        const ss = String(secs % 60).padStart(2, '0');
+        timerText.textContent = `${mm}:${ss}`;
+        const pct = Math.min(100, (leftMs / createdTotalMs) * 100);
+        timerFill.style.width = `${pct}%`;
+        if (leftMs <= 0) {
+          handleExpired();
+        }
+      };
+      tick();
+      countdownTimer = setInterval(tick, 1000);
+    }
+
+    function handleExpired() {
+      if (isTerminal) return;
+      isTerminal = true;
+      stopPolling();
+      stopCountdown();
+      if (redirectTimer) { clearInterval(redirectTimer); redirectTimer = null; }
+      verifyForm.classList.add('hidden');
+      setStatus('এই পেমেন্ট লিংকের মেয়াদ শেষ হয়ে গেছে। নতুন পেমেন্ট লিংক তৈরি করুন।', 'err', false);
+    }
+
+    function webhookLabel(st) {
+      if (st === 'sent') return { text: '✓ পাঠানো হয়েছে', cls: 'badge' };
+      if (st === 'pending') return { text: 'পাঠানো হচ্ছে…', cls: 'badge pending' };
+      if (st === 'failed') return { text: 'ব্যর্থ (রিসেন্ড করুন)', cls: 'badge failed' };
+      return { text: 'সেট করা নেই', cls: 'badge none' };
+    }
+
+    function handlePaid(data) {
+      if (isTerminal) return;
+      isTerminal = true;
+      stopPolling();
+      stopCountdown();
+      verifyForm.classList.add('hidden');
+      payBox.classList.add('hidden');
+      stepsList.classList.add('hidden');
+      timerWrap.classList.add('hidden');
+
+      setStatus('✓ পেমেন্ট সফলভাবে সম্পন্ন হয়েছে!', 'ok', false);
+      paidTrx.textContent = data.trx_id || '—';
+      paidOrder.textContent = data.order_id || merchantOrderId || '—';
+      const wb = webhookLabel(data.webhook_status);
+      paidWebhook.textContent = wb.text;
+      paidWebhook.className = wb.cls;
+      paidDetails.classList.remove('hidden');
+
+      if (data.return_url && /^https:\/\//i.test(data.return_url)) {
+        backBtn.href = data.return_url;
+        backBtn.classList.remove('hidden');
+        let sec = 3;
+        redirectHint.classList.remove('hidden');
+        const renderHint = () => {
+          redirectHint.textContent = `${sec} সেকেন্ডের মধ্যে মার্চেন্টের সাইটে ফিরে যাচ্ছেন… `;
+          const cancelLink = document.createElement('button');
+          cancelLink.type = 'button';
+          cancelLink.style.cssText = 'text-decoration:underline;color:#6740ed;font-size:13px;padding:0;margin-left:4px';
+          cancelLink.textContent = 'এখানে থাকুন';
+          cancelLink.onclick = () => {
+            clearInterval(redirectTimer);
+            redirectHint.textContent = 'অটো-রিডাইরেক্ট বন্ধ করা হয়েছে। উপরের বাটনে ক্লিক করে ফিরে যেতে পারেন।';
+          };
+          redirectHint.appendChild(cancelLink);
+        };
+        renderHint();
+        redirectTimer = setInterval(() => {
+          sec -= 1;
+          if (sec <= 0) {
+            clearInterval(redirectTimer);
+            location.href = data.return_url;
+          } else {
+            renderHint();
+          }
+        }, 1000);
+      }
+    }
+
+    function scheduleNextPoll(delayMs = POLL_INTERVAL_MS) {
+      stopPolling();
+      if (isTerminal || !activePayload) return;
+      pollTimer = setTimeout(() => {
+        runLiveCheck(false);
+      }, delayMs);
+    }
+
+    async function runLiveCheck(isManual = false) {
+      if (isTerminal || !activePayload) return;
+      if (inFlight) {
+        if (isManual) return;
+        scheduleNextPoll(POLL_INTERVAL_MS);
         return;
       }
-      if (data.status === 'canceled') {
-        msg.textContent = 'পেমেন্ট বাতিল করা হয়েছে';
+
+      const mySeq = ++reqSeq;
+      const sentPayload = activePayload;
+      inFlight = true;
+      if (isManual) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'লাইভ চেক হচ্ছে…';
+      }
+
+      try {
+        const res = await fetch(API_URL + '/live_check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(sentPayload),
+        });
+
+        // Ignore stale responses if the user edited/cleared the input while request was in flight
+        if (isTerminal || mySeq !== reqSeq || activePayload !== sentPayload) return;
+
+        if (res.status === 429) {
+          setStatus('অনেক অনুরোধ পাঠানো হয়েছে — ৩ সেকেন্ড পর আবার অটো-চেক হচ্ছে…', 'warn', true);
+          scheduleNextPoll(3500);
+          return;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+
+        const d = await res.json();
+        if (isTerminal || mySeq !== reqSeq || activePayload !== sentPayload) return;
+        if (d.server_time) serverOffsetMs = d.server_time - Date.now();
+
+        if (d.status === 'paid') {
+          handlePaid(d);
+          return;
+        }
+        if (d.status === 'expired') {
+          handleExpired();
+          return;
+        }
+        if (d.status === 'already_used') {
+          stopPolling();
+          activePayload = null;
+          setStatus(
+            d.message || 'এই TrxID ইতিমধ্যে অন্য একটি পেমেন্টে ব্যবহৃত হয়েছে!',
+            'err',
+            false
+          );
+          setInputError('অনুগ্রহ করে নতুন পেমেন্টের সঠিক TrxID দিন।');
+          return;
+        }
+
+        // Still pending — keep live auto-checking every 1.5 seconds!
+        setStatus('লাইভ যাচাই চলছে — প্রতি সেকেন্ডে অটোমেটিক SMS মেলানো হচ্ছে…', 'live', true);
+        scheduleNextPoll(POLL_INTERVAL_MS);
+      } catch {
+        if (isTerminal || mySeq !== reqSeq || activePayload !== sentPayload) return;
+        setStatus('নেটওয়ার্ক সমস্যা — আবার অটো-চেক করার চেষ্টা চলছে…', 'warn', true);
+        scheduleNextPoll(2500);
+      } finally {
+        inFlight = false;
+        if (!isTerminal && mySeq === reqSeq) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = activePayload ? 'আবার যাচাই করুন' : 'পেমেন্ট যাচাই করুন';
+        }
+      }
+    }
+
+    // Live polling starts immediately on submit AND automatically when a full valid TrxID/phone is typed
+    verifyForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      setInputError('');
+      const payload = buildPayload(refInput.value);
+      if (!payload) {
+        setInputError(
+          skipTrx
+            ? 'সঠিক ১১ ডিজিটের মোবাইল নম্বর (01XXXXXXXXX) অথবা TrxID দিন।'
+            : 'সঠিক TrxID দিন (কমপক্ষে ৬ অক্ষর, যেমন ABC1234567)।'
+        );
         return;
       }
-      msg.textContent = 'এখনও মেলেনি। তথ্য যাচাই করে আবার চেষ্টা করুন।';
-    } catch (e) {
-      msg.textContent = 'সংযোগ ব্যর্থ। আবার চেষ্টা করুন।';
-      showError(e.message);
-    } finally {
-      if (current && current.status === 'pending') verify.hidden = false;
+      activePayload = payload;
+      setStatus('লাইভ যাচাই শুরু হয়েছে — SMS মেলানো হচ্ছে…', 'live', true);
+      runLiveCheck(true);
+    });
+
+    // Auto-start live checking as soon as user finishes pasting a valid TrxID or sender number,
+    // and stop stale polling immediately if input is cleared or changed to something invalid.
+    let autoDebounce = null;
+    refInput.addEventListener('input', () => {
+      setInputError('');
+      clearTimeout(autoDebounce);
+      const val = refInput.value.trim();
+      const payload = buildPayload(val);
+      const sameAsActive =
+        activePayload &&
+        payload &&
+        activePayload.trx_id === payload.trx_id &&
+        activePayload.sender_number === payload.sender_number;
+      if (!sameAsActive && activePayload) {
+        stopPolling();
+        activePayload = null;
+        if (!isTerminal) {
+          statusBox.classList.add('hidden');
+          submitBtn.textContent = 'পেমেন্ট যাচাই করুন';
+        }
+      }
+      const ready =
+        (payload && payload.sender_number) ||
+        (payload && payload.trx_id && payload.trx_id.length >= 8);
+      if (ready && !isTerminal) {
+        autoDebounce = setTimeout(() => {
+          activePayload = payload;
+          setStatus('লাইভ যাচাই চলছে — প্রতি সেকেন্ডে অটোমেটিক SMS মেলানো হচ্ছে…', 'live', true);
+          runLiveCheck(false);
+        }, 450);
+      }
+    });
+
+    // Re-check immediately when user returns from bKash/Nagad app to this tab!
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && activePayload && !isTerminal) {
+        runLiveCheck(false);
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      stopPolling();
+      stopCountdown();
+      if (redirectTimer) { clearInterval(redirectTimer); redirectTimer = null; }
+    });
+
+    document.getElementById('copyNumBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(payNum.textContent.trim());
+        showToast('নম্বর কপি হয়েছে!');
+      } catch {
+        showToast('কপি করা যায়নি', 'error');
+      }
+    });
+
+    document.getElementById('copyAmtBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(String(merchantAmount));
+        showToast('টাকার পরিমাণ কপি হয়েছে!');
+      } catch {
+        showToast('কপি করা যায়নি', 'error');
+      }
+    });
+
+    async function init() {
+      if (!pid) {
+        shopEl.textContent = 'পেমেন্ট পাওয়া যায়নি';
+        orderLabel.textContent = 'অবৈধ পেমেন্ট লিংক';
+        setStatus('লিংকে payment_id নেই।', 'err', false);
+        return;
+      }
+
+      try {
+        const r = await fetch(API_URL);
+        if (!r.ok) throw new Error('Not found');
+        const d = await r.json();
+
+        if (d.server_time) serverOffsetMs = d.server_time - Date.now();
+        merchantOrderId = d.order_id || '';
+        merchantAmount = d.amount;
+        skipTrx = Boolean(d.skipTrx);
+
+        if (d.template === 'bkash_v1') {
+          shell.classList.add('bkash-theme');
+        }
+
+        shopEl.textContent = d.merchant_name || 'Merchant Shop';
+        orderLabel.textContent = merchantOrderId ? `অর্ডার: ${merchantOrderId}` : 'সুরক্ষিত পেমেন্ট';
+        amtBadge.textContent = `৳ ${d.amount}`;
+
+        if (d.merchant_logo && /^https:\/\//i.test(d.merchant_logo)) {
+          merchantLogo.onerror = () => merchantLogo.classList.add('hidden');
+          merchantLogo.src = d.merchant_logo;
+          merchantLogo.classList.remove('hidden');
+        }
+
+        if (d.status === 'paid') {
+          handlePaid(d);
+          return;
+        }
+
+        expiresAt = Number(d.expires_at || 0);
+        const now = Date.now() + serverOffsetMs;
+        if (!expiresAt || expiresAt <= now || d.status === 'expired') {
+          handleExpired();
+          return;
+        }
+
+        const createdAt = Number(d.created_at || 0);
+        createdTotalMs = createdAt && expiresAt > createdAt
+          ? expiresAt - createdAt
+          : 5 * 60 * 1000;
+        payNum.textContent = d.bkash_number || '—';
+        payAmt.textContent = `৳ ${d.amount}`;
+        stepAmt.textContent = String(d.amount);
+
+        if (skipTrx) {
+          hint.textContent = 'যে নম্বর থেকে টাকা পাঠিয়েছেন (অথবা TrxID)';
+          refInput.placeholder = '01XXXXXXXXX অথবা TrxID';
+          stepTwo.textContent = 'পেমেন্ট শেষে প্রেরকের মোবাইল নম্বর (অথবা TrxID) নিচে বসান।';
+        } else {
+          hint.textContent = 'Transaction ID (TrxID)';
+          refInput.placeholder = 'যেমন: ABC1234567';
+        }
+
+        timerWrap.classList.remove('hidden');
+        payBox.classList.remove('hidden');
+        stepsList.classList.remove('hidden');
+        verifyForm.classList.remove('hidden');
+        startCountdown();
+      } catch {
+        shopEl.textContent = 'পেমেন্ট পাওয়া যায়নি';
+        orderLabel.textContent = 'ত্রুটি';
+        setStatus('ইনভয়েস লোড করা যায়নি। লিংকটি যাচাই করুন।', 'err', false);
+      }
     }
-  }
 
-  verify.addEventListener('submit', event => {
-    event.preventDefault();
-    check();
-  });
-
-  async function init() {
-    if (!pid) throw new Error('Payment id পাওয়া যায়নি');
-    const data = await request(checkoutUrl);
-    current = data;
-
-    // RTDB template key অনুসারে safe local renderer-এ পাঠানো
-    const templatePages = (window.PL_CONFIG && window.PL_CONFIG.templatePages) || { bkash_v1: '/bkashv1.html' };
-    const templatePage = Object.prototype.hasOwnProperty.call(templatePages, data.template) ? templatePages[data.template] : '';
-    const templateUrl = localTemplateUrl(templatePage);
-    const bkashSenderFlow = data.template === 'bkash_v1' || data.template === 'bkashv1';
-    const needsClassic = bkashSenderFlow && data.skipTrx !== true;
-    if (!forceClassic && data.template && data.template !== 'classic' && templateUrl && !needsClassic) {
-      templateUrl.searchParams.set('p', pid);
-      location.replace(templateUrl.pathname + templateUrl.search);
-      return;
-    }
-    if (data.template && data.template !== 'classic') {
-      document.getElementById('notice').textContent = needsClassic
-        ? 'এই ইনভয়েসে TrxID বাধ্যতামূলক, তাই Classic checkout ব্যবহার করা হচ্ছে।'
-        : 'এই template-এর safe local renderer নেই, তাই Classic checkout ব্যবহার করা হচ্ছে।';
-    }
-
-    document.getElementById('shop').textContent = data.merchant_name || 'Shop';
-    if (data.status === 'paid') return showPaid(data);
-    if (data.status === 'canceled') {
-      msg.textContent = 'পেমেন্ট বাতিল করা হয়েছে';
-      return;
-    }
-    if (!data.expires_at || data.expires_at <= Date.now()) {
-      msg.textContent = 'লিংকের মেয়াদ শেষ';
-      return;
-    }
-
-    document.getElementById('details').textContent =
-      `${data.bkash_number || 'ওয়ালেট নম্বর'} নম্বরে ৳${data.amount} পাঠান। অর্ডার: ${data.order_id || pid}`;
-    skip = !!data.skipTrx;
-    document.getElementById('hint').textContent = skip ? 'প্রেরকের নম্বর অথবা TrxID' : 'TrxID';
-    verify.hidden = false;
-    ref.focus();
-  }
-
-  init().catch(e => {
-    document.getElementById('shop').textContent = 'পেমেন্ট পাওয়া যায়নি';
-    showError(e.message || 'পেমেন্ট লোড করা যায়নি');
-  });
-})();
-</script>
+    init();
+  </script>
 </body>
 </html>

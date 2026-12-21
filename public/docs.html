@@ -1,211 +1,247 @@
 <!doctype html>
 <html lang="bn">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<title>PayLink — API ডকুমেন্টেশন</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;color:#191833;font:16px/1.75 'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif;background:#faf9ff}
-header{background:linear-gradient(105deg,#6942ef,#8055ff);color:#fff;padding:26px 0}
-.hdr{width:min(940px,92%);margin:auto;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.logo{font:bold 24px Arial;letter-spacing:-.5px;text-decoration:none;color:#fff;display:flex;align-items:center;gap:9px}
-.logo svg{width:32px}
-nav a{color:#e6ddff;text-decoration:none;margin-left:18px;font-weight:600;font-size:15px}
-nav a:hover{color:#fff}
-main{width:min(940px,92%);margin:34px auto 70px}
-h1{font-size:32px;line-height:1.3;margin:0 0 6px}
-h2{font-size:23px;margin:44px 0 10px;padding-top:18px;border-top:2px solid #edeafa}
-h3{font-size:18px;margin:26px 0 8px}
-p,li{color:#4a4860}
-.lead{color:#66647d;font-size:17px;margin-top:0}
-code{font:14px/1.5 ui-monospace,Consolas,monospace;background:#eee9ff;color:#4d2fd0;padding:2px 6px;border-radius:6px;word-break:break-all}
-pre{background:#191833;color:#e8e6f5;padding:16px 18px;border-radius:14px;overflow:auto;font:13.5px/1.6 ui-monospace,Consolas,monospace}
-pre code{background:none;color:inherit;padding:0}
-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14.5px;background:#fff;border:1px solid #e9e6f5;border-radius:12px;overflow:hidden}
-th,td{border:1px solid #e9e6f5;padding:9px 12px;text-align:left;vertical-align:top}
-th{background:#f1efff;font-weight:700}
-.card{background:#fff;border:1px solid #e9e6f5;border-radius:16px;padding:22px 24px;margin:16px 0}
-.warn{background:#fff8e6;border-color:#ffd98a}
-.warn b{color:#a05e00}
-.badge{display:inline-block;background:#eee9ff;color:#603bd9;font-size:13px;font-weight:700;border-radius:20px;padding:3px 12px;margin-right:6px}
-.get{background:#e0f7ec;color:#06795a}.post{background:#e3efff;color:#1d5fd0}.all{background:#fdeaf3;color:#c01a63}
-a{color:#6942ef}
-.toc a{display:inline-block;margin:4px 14px 4px 0;font-weight:600}
-footer{text-align:center;color:#807d95;font-size:14px;padding:26px 0;border-top:1px solid #edeafa}
-.flow{background:#f7f6ff;border:1px dashed #c9bff5;border-radius:14px;padding:16px 20px;font:14.5px/2 ui-monospace,Consolas,monospace;color:#3d3a5c;white-space:pre-wrap}
-</style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>PayLink — API ডকুমেন্টেশন (v3.2)</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;color:#191833;font:16px/1.75 'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif;background:#faf9ff}
+    header{background:linear-gradient(105deg,#6942ef,#8055ff);color:#fff;padding:26px 0}
+    .hdr{width:min(940px,92%);margin:auto;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+    .logo{font:bold 24px Arial;text-decoration:none;color:#fff;display:flex;align-items:center;gap:9px}
+    .logo svg{width:32px}
+    nav a{color:#e6ddff;text-decoration:none;margin-left:18px;font-weight:600;font-size:15px}
+    nav a:hover{color:#fff}
+    main{width:min(940px,92%);margin:34px auto 70px}
+    h1{font-size:32px;line-height:1.3;margin:0 0 6px}
+    h2{font-size:22px;margin:38px 0 10px;padding-top:16px;border-top:2px solid #edeafa}
+    p,li{color:#4a4860}
+    code{font:13.5px ui-monospace,Consolas,monospace;background:#eee9ff;color:#4d2fd0;padding:2px 6px;border-radius:6px;word-break:break-all}
+    pre{background:#191833;color:#e8e6f5;padding:16px 18px;border-radius:14px;overflow:auto;font:13px/1.6 ui-monospace,Consolas,monospace}
+    pre code{background:none;color:inherit;padding:0}
+    table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14.5px;background:#fff;border:1px solid #e9e6f5}
+    th,td{border:1px solid #e9e6f5;padding:9px 12px;text-align:left;vertical-align:top}
+    th{background:#f1efff;font-weight:700}
+    .card{background:#fff;border:1px solid #e9e6f5;border-radius:16px;padding:20px 22px;margin:14px 0}
+    .ok{background:#e3faf3;border-color:#a5e9d4}
+    .prompt-card{background:#f5f2ff;border:2px solid #d5caff}
+    .prompt-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+    .copy-btn{display:inline-flex;align-items:center;gap:7px;background:#6942ef;color:#fff;border:0;border-radius:10px;padding:10px 18px;font:600 14.5px 'Hind Siliguri','Noto Sans Bengali',Arial,sans-serif;cursor:pointer;box-shadow:0 4px 12px #6942ef2e;transition:filter .15s,background .15s}
+    .copy-btn:hover{filter:brightness(.93)}
+    .copy-btn.copied{background:#098661}
+    .prompt-box{max-height:420px;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0}
+    .copy-hint{font-size:13.5px;color:#077554;font-weight:600;margin-top:8px;min-height:22px}
+  </style>
 </head>
 <body>
-<header>
-  <div class="hdr">
-    <a class="logo" href="/"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#fff"/><g transform="rotate(-40 20 20)" fill="none" stroke="#6942ef" stroke-width="3.4"><rect x="5" y="14" width="18" height="12" rx="6"/><rect x="17" y="14" width="18" height="12" rx="6"/></g></svg>PayLink</a>
-    <nav><a href="/#features">ফিচার</a><a href="/merchant/login">ড্যাশবোর্ড</a><a href="/">হোম</a></nav>
-  </div>
-</header>
-<main>
-  <h1>PayLink API ডকুমেন্টেশন</h1>
-  <p class="lead">পেমেন্ট লিংক তৈরি → ক্রেতা বিকাশ/নগদে টাকা পাঠাবে → SMS Reader App থেকে অটো যাচাই → আপনার সাইটে token সহ ফেরত → আপনার সার্ভার token validate করে পণ্য ছাড়বে। সব endpoint একই domain-এ, কোনো proxy/CORS লাগবে না।</p>
-
-  <div class="card">
-    <b>সূচিপত্র</b><div class="toc">
-      <a href="#auth">১. Authentication</a><a href="#limits">২. Rate Limits</a><a href="#go">৩. Go Link</a><a href="#checkout">৪. Checkout Info</a><a href="#live">৫. Live Check</a><a href="#webhook">৬. SMS Webhook</a><a href="#history">৭. History</a><a href="#token">৮. Validate Token</a><a href="#errors">৯. Errors</a><a href="#flow">১০. Flow</a><a href="#sec">১১. নিরাপত্তা</a>
+  <header>
+    <div class="hdr">
+      <a class="logo" href="/"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#fff"/><g transform="rotate(-40 20 20)" fill="none" stroke="#6942ef" stroke-width="3.4"><rect x="5" y="14" width="18" height="12" rx="6"/><rect x="17" y="14" width="18" height="12" rx="6"/></g></svg>PayLink</a>
+      <nav>
+        <a href="/demo">স্যান্ডবক্স</a>
+        <a href="/dashboard">ড্যাশবোর্ড</a>
+        <a href="/">হোম</a>
+      </nav>
     </div>
-  </div>
+  </header>
+  <main>
+    <h1>PayLink API ডকুমেন্টেশন (v3.2)</h1>
+    <div class="card ok">
+      <b>সকল গুরুত্বপূর্ণ বাগ ফিক্স সম্পন্ন:</b>
+      <ul>
+        <li>একই TrxID দিয়ে একাধিক পেমেন্ট সফল হওয়া সম্পূর্ণ বন্ধ (global + per-merchant atomic lock)।</li>
+        <li>লাইভ চেকআউট পেজে প্রতি ১.৫ সেকেন্ডে অটো-চেক, মেয়াদ কাউন্টডাউন ও অটো-রিডাইরেক্ট চালু।</li>
+        <li>পেমেন্ট সফল হলেই মার্চেন্টের IPN/Webhook URL-এ <code>X-PayLink-Signature</code> (HMAC-SHA256) সহ অটোমেটিক POST পাঠানো হয় — ব্যর্থ হলে অটো-রিট্রাই ও ড্যাশবোর্ডে <b>রিসেন্ড IPN</b> বাটন আছে।</li>
+        <li>bKash, Nagad, Rocket (ইংরেজি ও বাংলা) SMS সাপোর্ট এবং Outgoing/Debit SMS অটো-ব্লক।</li>
+      </ul>
+    </div>
 
-  <h2 id="auth">১. Authentication — API Key</h2>
-  <p>প্রতিটি মার্চেন্টের একটি secret key (<code>pk_live_...</code> / <code>pk_test_...</code>) — পাওয়া যাবে <b>ড্যাশবোর্ড → অ্যাপ সংযোগ</b> সেকশনে।</p>
-  <pre><code># প্রথাগত (নিরাপদ) — header
-curl -H "X-API-Key: pk_live_xxx" https://YOUR-APP.onrender.com/v1/history
+    <h2>০. যেকোনো AI দিয়ে আপনার ওয়েবসাইটে PayLink যুক্ত করার রেডি প্রম্পট</h2>
+    <div class="card prompt-card">
+      <div class="prompt-top">
+        <div>
+          <b style="font-size:17px;color:#191833">ওয়ান-ক্লিক AI ইন্টিগ্রেশন প্রম্পট</b>
+          <div style="font-size:14px;color:#55526d">নিচের বাটনে ক্লিক করে কপি করুন এবং আপনার ওয়েবসাইটের কোডসহ যেকোনো AI-কে দিন — সে পেমেন্ট সিস্টেম ও ওয়ালেট ক্রেডিট কোড তৈরি করে দেবে এবং PayLink ড্যাশবোর্ডে কোথায় কী সেটিং করতে হবে তাও বলে দেবে।</div>
+        </div>
+        <button type="button" class="copy-btn" id="copyPromptBtn">📋 প্রম্পট কপি করুন</button>
+      </div>
+      <pre class="prompt-box"><code id="aiPromptText"></code></pre>
+      <div class="copy-hint" id="copyPromptStatus" role="status" aria-live="polite"></div>
+    </div>
 
-# বিকল্প — query param (পুরনো ইন্টিগ্রেশনের জন্য)
-curl "https://YOUR-APP.onrender.com/v1/history?key=pk_live_xxx"</code></pre>
-  <div class="card warn"><b>⚠️ সম্ভব হলে সবসময় header ব্যবহার করুন।</b> URL-এ key পাঠালে access log / browser history / Referer-এ যেতে পারে। Key চুরি হলে ড্যাশবোর্ডে <b>রিজেনারেট</b> বাটন — পুরনো key সঙ্গে সঙ্গে বাতিল, তবে <b>অ্যাপে নতুন key বসাতে হবে</b>।</div>
+    <h2>১. Endpoints</h2>
+    <table>
+      <tr><th>Endpoint</th><th>Method</th><th>বিবরণ</th></tr>
+      <tr><td><code>/v1/go</code></td><td>GET / POST</td><td>পেমেন্ট তৈরি (<code>X-API-Key</code>, <code>amount</code>, <code>order_id</code>, <code>customer_id</code>, <code>success_url</code>, <code>webhook_url</code>)</td></tr>
+      <tr><td><code>/checkout/:id</code></td><td>GET</td><td>চেকআউট পেজের তথ্য</td></tr>
+      <tr><td><code>/checkout/:id/live_check</code></td><td>POST</td><td>লাইভ যাচাই — <code>pending</code> | <code>paid</code> | <code>already_used</code> | <code>expired</code></td></tr>
+      <tr><td><code>/v1/webhook_sms</code></td><td>POST</td><td>Android SMS Reader App থেকে SMS গ্রহণ</td></tr>
+      <tr><td><code>/v1/payment/:id</code></td><td>GET</td><td>একটি পেমেন্ট ও তার webhook স্ট্যাটাস দেখুন (<code>X-API-Key</code>)</td></tr>
+      <tr><td><code>/v1/history</code></td><td>GET</td><td>সকল পেমেন্ট হিস্ট্রি ও মোট আয় (<code>X-API-Key</code>)</td></tr>
+      <tr><td><code>/v1/validate_token</code></td><td>POST</td><td>HMAC টোকেন যাচাই</td></tr>
+      <tr><td><code>/v1/webhook_secret</code></td><td>GET</td><td><code>X-PayLink-Signature</code> যাচাই করার গোপন সিক্রেট (<code>X-API-Key</code>)</td></tr>
+      <tr><td><code>/v1/webhook/retry</code></td><td>POST</td><td>ব্যর্থ IPN ওয়েবহুক পুনরায় পাঠান</td></tr>
+      <tr><td><code>/v1/webhook/test</code></td><td>POST</td><td>টেস্ট সইকৃত IPN পাঠান</td></tr>
+    </table>
 
-  <h2 id="limits">২. Rate Limits (প্রতি IP, প্রতি মিনিট)</h2>
-  <table>
-    <tr><th>Endpoint</th><th>সীমা</th></tr>
-    <tr><td><code>GET /v1/go</code></td><td>৬০</td></tr>
-    <tr><td><code>POST /checkout/:id/live_check</code></td><td>৯০</td></tr>
-    <tr><td><code>POST /checkout/:id/cancel</code></td><td>৩০</td></tr>
-    <tr><td><code>POST /v1/webhook_sms</code></td><td>৬০</td></tr>
-    <tr><td><code>GET /v1/history</code></td><td>৩০</td></tr>
-    <tr><td><code>POST /v1/validate_token</code></td><td>১২০</td></tr>
-    <tr><td><code>POST /v1/reset_device</code></td><td>১০</td></tr>
-    <tr><td>বাকি সব</td><td>৩০০</td></tr>
-  </table>
-  <p>সীমা ছাড়ালে <code>429</code> + JSON error ফিরবে।</p>
+    <h2>২. IPN / Webhook যাচাই (PHP — ইউজার ওয়ালেটে টাকা যোগ করার জন্য)</h2>
+    <pre><code>&lt;?php
+$secret = getenv('PAYLINK_WEBHOOK_SECRET');
+$raw = file_get_contents('php://input');
+$ts = $_SERVER['HTTP_X_PAYLINK_TIMESTAMP'] ?? '';
+$sig = $_SERVER['HTTP_X_PAYLINK_SIGNATURE'] ?? '';
 
-  <h2 id="go">৩. পেমেন্ট লিংক তৈরি (Go Link)</h2>
-  <p><span class="badge get">GET</span><span class="badge post">POST</span><code>/v1/go</code> — Auth: API key</p>
-  <table>
-    <tr><th>Parameter</th><th>বাধ্যতামূলী</th><th>বর্ণনা</th></tr>
-    <tr><td><code>key</code> / <code>X-API-Key</code></td><td>✅</td><td>মার্চেন্ট API key</td></tr>
-    <tr><td><code>amount</code></td><td>✅</td><td>১ – ১,০০,০০০ (২ দশমিক পর্যন্ত)</td></tr>
-    <tr><td><code>order_id</code></td><td>❌</td><td>সর্বোচ্চ ১০০ অক্ষর; না দিলে auto</td></tr>
-    <tr><td><code>success_url</code></td><td>❌</td><td>শুধু <code>https://</code>; ড্যাশবোর্ডে allowed domain সেট থাকলে ওই domain-এর বাইরে গ্রহণ হবে না</td></tr>
-  </table>
-  <p>সফল হলে <b>302</b> redirect → checkout পেজ (<code>/pay.html?p=pay_xxxx</code>)। ব্যর্থ: <code>400/401/429</code> JSON।</p>
-  <pre><code>curl -i -H "X-API-Key: pk_live_xxx" \
-  "https://YOUR-APP.onrender.com/v1/go?amount=150&amp;order_id=ORD_451&amp;success_url=https://mysite.com/thanks"</code></pre>
-  <pre><code>&lt;?php // ক্রেতাকে সরাসরি পাঠান
-$key = 'pk_live_xxx'; // সার্ভার env-তে রাখুন
-header('Location: https://YOUR-APP.onrender.com/v1/go?' . http_build_query([
-  'amount' =&gt; 150, 'order_id' =&gt; 'ORD_451',
-  'success_url' =&gt; 'https://mysite.com/thanks',
-]), true, 302);</code></pre>
+$expected = 'sha256=' . hash_hmac('sha256', $ts . '.' . $raw, $secret);
+if (!hash_equals($expected, $sig)) { http_response_code(401); exit('Bad sig'); }
 
-  <h2 id="checkout">৪. Checkout Info</h2>
-  <p><span class="badge get">GET</span><code>/checkout/:payment_id</code> — কোনো auth নেই (ক্রেতার পেজ এটা পড়ে)।</p>
-  <pre><code>{
-  "payment_id": "pay_ab12...", "order_id": "ORD_451", "amount": 150,
-  "status": "pending",            // pending | paid | expired
-  "merchant_name": "My Shop", "bkash_number": "017XXXXXXXX",
-  "skipTrx": true, "expires_at": 1730000000000,
-  "return_url": "https://mysite.com/thanks"
-}</code></pre>
+$data = json_decode($raw, true);
+if (($data['event'] ?? '') === 'payment.paid' &amp;&amp; ($data['status'] ?? '') === 'paid') {
+  // payment_id ও trx_id DB-তে UNIQUE রেখে user wallet += $data['amount'] করুন
+}
+http_response_code(200);
+echo json_encode(['ok' => true]);</code></pre>
 
-  <h2 id="live">৫. স্ট্যাটাস চেক / যাচাই (Live Check)</h2>
-  <p><span class="badge post">POST</span><code>/checkout/:payment_id/live_check</code> — JSON body-তে একটি:</p>
-  <table>
-    <tr><th>Field</th><th>কখন দিন</th></tr>
-    <tr><td><code>trx_id</code></td><td>ক্রেতার TrxID (সাধারণত বাধ্যতামূলক)</td></tr>
-    <tr><td><code>sender_number</code></td><td>শুধু যখন মার্চেন্ট "TrxID স্কিপ" চালু রেখেছেন — প্রেরকের নম্বর</td></tr>
-  </table>
-  <pre><code>{ "status": "pending", "message": "SMS মেলানো হচ্ছে..." }
-{ "status": "expired" }
-{ "status": "paid", "amount": 150, "trx_id": "ABC1234567",
-  "token": "hmac_hex_nonce",
-  "return_url": "https://mysite.com/thanks?payment_id=...&amp;amount=150&amp;trx_id=...&amp;status=paid&amp;token=..." }</code></pre>
-  <div class="card warn"><b>⚠️ শুধু <code>status=paid</code> দেখে পণ্য ছাড়বেন না</b> — অবশ্যই নিচের <code>validate_token</code> দিয়ে token যাচাই করুন।</div>
+    <h2>৩. Node.js Webhook Verification</h2>
+    <pre><code>const expected = 'sha256=' + crypto.createHmac('sha256', process.env.PAYLINK_WEBHOOK_SECRET)
+  .update(`${req.get('X-PayLink-Timestamp')}.${rawBody}`).digest('hex');</code></pre>
+  </main>
 
-  <h2 id="webhook">৬. SMS Webhook (Android SMS Reader App)</h2>
-  <p><span class="badge post">POST</span><code>/v1/webhook_sms</code> — আপনার <b>build করা APK</b> নিজেই call করে; contract একই থাকবে।</p>
-  <table>
-    <tr><th>Field</th><th>বাধ্যতামূলী</th><th>সীমা / নোট</th></tr>
-    <tr><td><code>api_key</code></td><td>✅</td><td>মার্চেন্ট API key</td></tr>
-    <tr><td><code>device_id</code></td><td>✅</td><td>≤২০০ — প্রথম SMS-ে device bind; পরে অন্য device → <code>403</code></td></tr>
-    <tr><td><code>sender</code></td><td>✅</td><td>≤৩০ অক্ষর</td></tr>
-    <tr><td><code>message</code></td><td>✅</td><td>≤৩০০০ — অঙ্ক + TrxID + ক্রেডিট শব্দ (<code>received</code>/<code>cash in</code>/<code>পেয়েছেন</code>/<code>প্রাপ্ত</code>)</td></tr>
-    <tr><td><code>timestamp</code></td><td>বাধ্যতামূলক</td><td>ms বা seconds — ৫ মিনিটের বেশি পুরনো/invalid timestamp reject</td></tr>
-    <tr><td><code>mode</code>, <code>sms_id</code></td><td>❌</td><td>≤২০ / ≤১০০ অক্ষর</td></tr>
-  </table>
-  <pre><code>200 → { "ok": true,  "message": "SMS successfully stored to Firebase", "parsed_amount": 150 }
-400 → { "error": "Unsupported credit SMS" }        // অঙ্ক/TrxID/ক্রেডিট শব্দ নেই
-403 → { "ok": false, "error": "Invalid API Key!" }
-403 → { "ok": false, "error": "Security Alert: Unauthorized Device ID!" }</code></pre>
-  <p><b>ডিভাইস রিসেট:</b> <code>POST /v1/reset_device</code> (API key সহ) → পরের SMS থেকে নতুন device bind হবে। অথবা ড্যাশবোর্ড থেকে key রিজেনারেট।</p>
+  <script>
+    (function () {
+      const baseUrl = window.location.origin;
+      const promptText = [
+        'তুমি একজন সিনিয়র ফুল-স্ট্যাক ডেভেলপার। আমার বর্তমান ওয়েবসাইটে PayLink অটোমেটেড bKash/Nagad/Rocket পেমেন্ট গেটওয়ে এবং স্বয়ংক্রিয় ইউজার ওয়ালেট ক্রেডিট সিস্টেম সম্পূর্ণ নিরাপদভাবে যুক্ত করো।',
+        '',
+        '## PayLink সার্ভার তথ্য',
+        '- Base URL (env `PAYLINK_BASE_URL`): ' + baseUrl,
+        '- Environment variables (কখনোই কোডে হার্ডকোড করবে না):',
+        '  - `PAYLINK_BASE_URL` = "' + baseUrl + '"',
+        '  - `PAYLINK_API_KEY` = (PayLink ড্যাশবোর্ড → "অ্যাপ সংযোগ" থেকে নেওয়া সিক্রেট API Key)',
+        '  - `PAYLINK_WEBHOOK_SECRET` = (PayLink ড্যাশবোর্ড → "অ্যাপ সংযোগ" → "Webhook Signing Secret" থেকে নেওয়া `whsec_...` সিক্রেট)',
+        '',
+        '## PayLink API Endpoints',
+        '1. **পেমেন্ট তৈরি:** `POST ' + baseUrl + '/v1/go?format=json`',
+        '   - Headers: `Content-Type: application/json`, `X-API-Key: <PAYLINK_API_KEY>`',
+        '   - Body JSON:',
+        '     ```json',
+        '     {',
+        '       "amount": 150,',
+        '       "order_id": "ORD_12345",',
+        '       "customer_id": "user_1001",',
+        '       "success_url": "https://MY_DOMAIN/payment/success",',
+        '       "webhook_url": "https://MY_DOMAIN/api/paylink/webhook"',
+        '     }',
+        '     ```',
+        '   - Response (`201`): `{ "ok": true, "payment_id": "pay_...", "order_id": "ORD_12345", "amount": 150, "expires_at": ..., "checkout_url": "..." }`',
+        '   - Note: `checkout_url` যদি `/` দিয়ে শুরু হয়, তাহলে সামনে `PAYLINK_BASE_URL` যোগ করে ইউজারকে রিডাইরেক্ট করবে।',
+        '   - **গুরুত্বপূর্ণ:** `amount` অবশ্যই 1–100000 এর মধ্যে (সর্বোচ্চ ২ দশমিক ঘর) হতে হবে, এবং `order_id`, `customer_id`, `amount`, `status="pending"` আমার ডাটাবেজে আগে সেভ করে নেবে।',
+        '',
+        '2. **স্বয়ংক্রিয় ওয়েবহুক / IPN রিসিভার (ইউজার ওয়ালেটে টাকা যোগ করার প্রধান ও নিরাপদ উপায়):**',
+        '   - আমার ওয়েবসাইটে একটি `POST` রাউট তৈরি করো (যেমন: `/api/paylink/webhook` বা PHP হলে `/paylink_webhook.php`)।',
+        '   - PayLink পেমেন্ট সফল হলেই নিম্নোক্ত Headers পাঠায়:',
+        '     - `X-PayLink-Event`: `payment.paid` (টেস্টের জন্য `payment.test`)',
+        '     - `X-PayLink-Delivery`: ইউনিক ডেলিভারি আইডি',
+        '     - `X-PayLink-Timestamp`: Unix timestamp (ms)',
+        '     - `X-PayLink-Signature`: `sha256=<hmac_sha256_hex>`',
+        '     - `Idempotency-Key`: `payment_id`',
+        '   - **Signature যাচাই (বাধ্যতামূলক):** Raw request body (JSON parse করার আগের আসল স্ট্রিং) নিয়ে হিসাব করো:',
+        '     `expected = "sha256=" + HMAC_SHA256(PAYLINK_WEBHOOK_SECRET, X-PayLink-Timestamp + "." + rawBody)`',
+        '     Timing-safe comparison (`crypto.timingSafeEqual` / `hash_equals`) দিয়ে `X-PayLink-Signature` মেলাও। না মিললে `401` রিটার্ন করো।',
+        '   - Payload JSON:',
+        '     `{ "event": "payment.paid", "payment_id": "pay_...", "order_id": "...", "customer_id": "...", "amount": 150, "currency": "BDT", "trx_id": "...", "sender": "...", "status": "paid", "token": "...", "paid_at": ..., "merchant_id": "..." }`',
+        '   - `event === "payment.test"` হলে কোনো টাকা যোগ না করে `200 { "ok": true }` দাও।',
+        '   - `event === "payment.paid"` এবং `status === "paid"` হলে একটি **atomic DB transaction**-এ:',
+        '     1. ডাটাবেজে `payment_id` ও `trx_id` দুটোই **UNIQUE** রাখো (আগে প্রসেস হয়ে থাকলে টাকা যোগ না করে `200 { "ok": true, "duplicate": true }` রিটার্ন করো)।',
+        '     2. আমার ডাটাবেজের অর্ডারের `amount` এবং `customer_id`-এর সাথে webhook-এর `amount` ও `customer_id` exact ম্যাচ করে কি না যাচাই করো।',
+        '     3. শুধু সব মিললেই ইউজারের ওয়ালেটে `amount` যোগ করো এবং অর্ডারটিকে `paid` হিসেবে আপডেট করো।',
+        '     4. সফল হলে দ্রুত HTTP `200` রিটার্ন করো।',
+        '',
+        '3. **সাকসেস রিডাইরেক্ট পেজ (`success_url`):**',
+        '   - পেমেন্ট শেষে PayLink ইউজারকে `success_url`-এ পাঠাবে query params সহ: `payment_id`, `order_id`, `customer_id`, `amount`, `trx_id`, `status=paid`, `token`।',
+        '   - কখনোই শুধু URL-এর `status=paid` বিশ্বাস করে টাকা যোগ করবে না! সার্ভার থেকে `POST ' + baseUrl + '/v1/validate_token` কল করো (`{ "payment_id", "token" }`) এবং `valid === true` হলে তবেই কনফার্মেশন দেখাও (ওয়ালেট ক্রেডিট idempotent রাখো যাতে webhook ও redirect দুটো থেকেই ডাবল ক্রেডিট না হয়)।',
+        '',
+        '4. **অতিরিক্ত সহায়ক API:**',
+        '   - পেমেন্ট স্ট্যাটাস চেক: `GET ' + baseUrl + '/v1/payment/{payment_id}` (Header: `X-API-Key`)',
+        '   - হিস্ট্রি দেখা: `GET ' + baseUrl + '/v1/history` (Header: `X-API-Key`)',
+        '   - ব্যর্থ IPN রিসেন্ড: `POST ' + baseUrl + '/v1/webhook/retry` (`{ "payment_id": "pay_..." }`, Header: `X-API-Key`)',
+        '   - টেস্ট IPN পাঠানো: `POST ' + baseUrl + '/v1/webhook/test` (`{ "webhook_url": "https://..." }`, Header: `X-API-Key`)',
+        '',
+        '## তোমার কাজের ধাপসমূহ',
+        '1. আগে আমার প্রজেক্টের ফ্রেমওয়ার্ক, ডাটাবেজ ও ইউজার ওয়ালেট টেবিল বিশ্লেষণ করো।',
+        '2. পেমেন্ট শুরু করার backend route + ফ্রন্টএন্ড ডিপোজিট/পে বাটন তৈরি করো।',
+        '3. HMAC-স্বাক্ষরিত webhook/IPN endpoint তৈরি করো (raw body handling ও idempotent wallet credit সহ)।',
+        '4. `success_url` রিডাইরেক্ট পেজ তৈরি করো যা `/v1/validate_token` দিয়ে যাচাই করে স্ট্যাটাস দেখায়।',
+        '5. `.env.example`-এ `PAYLINK_BASE_URL`, `PAYLINK_API_KEY`, `PAYLINK_WEBHOOK_SECRET` যোগ করো।',
+        '6. কাজ শেষে **আমার PayLink মার্চেন্ট ড্যাশবোর্ডে কোথায় কী সেটিং করতে হবে** তা পরিষ্কার বাংলায় একটি চেকলিস্ট আকারে লিখে দাও:',
+        '   - **প্রোফাইল ও ওয়ালেট ট্যাব** (`' + baseUrl + '/dashboard`):',
+        '     - ওয়েবসাইট/ব্যবসার নাম ও লোগো URL (HTTPS)',
+        '     - টাকা গ্রহণ করার ১১ ডিজিটের bKash/Nagad নম্বর',
+        '     - অনুমোদিত ডোমেইন (`https://` ছাড়া শুধু hostname, যেমন `myshop.com`)',
+        '     - সাকসেস URL (HTTPS): আমার তৈরি করা সঠিক URL বসাতে বলবে',
+        '     - ওয়েবহুক / IPN URL (HTTPS): আমার তৈরি করা সঠিক URL বসাতে বলবে',
+        '     - `TrxID স্কিপ করুন` অপশন **unchecked** (বন্ধ) রাখতে বলবে নিরাপত্তার জন্য',
+        '     - সেভ করে **"টেস্ট IPN পাঠান"** বাটনে ক্লিক করে HTTP 200 যাচাই করতে বলবে',
+        '   - **অ্যাপ সংযোগ ট্যাব:**',
+        '     - **Secret API Key** কপি করে আমার ওয়েবসাইটের `PAYLINK_API_KEY` env-এ ও Android SMS Reader অ্যাপে বসাতে বলবে',
+        '     - **Webhook Signing Secret (`whsec_...`)** কপি করে আমার ওয়েবসাইটের `PAYLINK_WEBHOOK_SECRET` env-এ বসাতে বলবে',
+        '     - **SMS Webhook URL (`' + baseUrl + '/v1/webhook_sms`)** কপি করে Android SMS Reader অ্যাপে বসাতে বলবে',
+        '   - **লেনদেন / ড্যাশবোর্ড ট্যাব:**',
+        '     - পেমেন্ট আসার পর `সফল`, `মেয়াদোত্তীর্ণ`, এবং IPN স্ট্যাটাস (`পাঠানো` / `ব্যর্থ`) চেক করতে ও দরকার হলে `রিসেন্ড IPN` ব্যবহার করতে বলবে।',
+        '',
+        'নোট: `success_url` ও `webhook_url` অবশ্যই `https://` হতে হবে এবং `অনুমোদিত ডোমেইন`-এর সাথে মিলতে হবে। প্রোডাকশনে সবসময় `payment_id` ও `trx_id` ইউনিক রেখে ডাবল ক্রেডিট প্রতিরোধ করবে।'
+      ].join('\n');
 
-  <h2 id="history">৭. পেমেন্ট হিস্টরি</h2>
-  <p><span class="badge get">GET</span><code>/v1/history</code> — Auth: API key</p>
-  <pre><code>{
-  "ok": true, "merchant": "My Shop", "total_payments": 3,
-  "history": [
-    { "payment_id": "pay_x", "order_id": "ORD_451", "amount": 150,
-      "status": "paid", "trx_id": "ABC1234567", "created_at": 1730000000000 }
-  ]
-}</code></pre>
-  <p>নতুন থেকে পুরনো ক্রমে, শুধু নিজের মার্চেন্টের payment।</p>
+      const codeEl = document.getElementById('aiPromptText');
+      const btn = document.getElementById('copyPromptBtn');
+      const statusEl = document.getElementById('copyPromptStatus');
+      codeEl.textContent = promptText;
 
-  <h2 id="token">৮. Token Validation — সবচেয়ে গুরুত্বপূর্ণ</h2>
-  <p><span class="badge post">POST</span><code>/v1/validate_token</code> — পেমেন্ট সফল হলে PayLink HMAC-SHA256 signed token দেয়; আপনার সার্ভার অবশ্যই validate করবে:</p>
-  <pre><code>POST /v1/validate_token
-{ "payment_id": "pay_xxx", "token": "পাওয়া token" }
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch { ok = false; }
+        document.body.removeChild(ta);
+        return ok;
+      }
 
-→ { "ok": true, "valid": true,  "payment_id": "pay_xxx",
-    "amount": 150, "trx_id": "ABC1234567", "status": "paid" }
-→ { "ok": true, "valid": false, "status": "pending" }</code></pre>
-  <pre><code>&lt;?php // success page / IPN listener
-$ch = curl_init('https://YOUR-APP.onrender.com/v1/validate_token');
-curl_setopt_array($ch, [
-  CURLOPT_POST =&gt; true,
-  CURLOPT_HTTPHEADER =&gt; ['Content-Type: application/json'],
-  CURLOPT_POSTFIELDS =&gt; json_encode(['payment_id' =&gt; $_GET['payment_id'], 'token' =&gt; $_GET['token']]),
-  CURLOPT_RETURNTRANSFER =&gt; true,
-]);
-$r = json_decode(curl_exec($ch), true);
-if ($r['valid'] &amp;&amp; $r['amount'] == 150 &amp;&amp; $r['payment_id'] === $expectedPid) {
-  // ✅ প্রমাণিত — পণ্য ছাড়ুন
-}</code></pre>
-  <div class="card"><b>IPN নিয়ে:</b> ড্যাশবোর্ডে IPN URL সেট থাকলেও PayLink সেখানে নিজে থেকে request পাঠায় না। আপনার সার্ভার <code>success_url</code>-এ এসে <code>validate_token</code> call করুন, অথবা cron দিয়ে poll করুন। কখনো শুধু redirect parameter-এর উপর নির্ভর করবেন না।</div>
+      let resetTimer = null;
+      btn.addEventListener('click', async function () {
+        let copied = false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(promptText);
+            copied = true;
+          }
+        } catch {
+          copied = false;
+        }
+        if (!copied) copied = fallbackCopy(promptText);
 
-  <h2 id="errors">৯. Error Codes</h2>
-  <table>
-    <tr><th>Status</th><th>অর্থ</th></tr>
-    <tr><td><code>400</code></td><td>ভুল parameter (amount, wallet, order_id, SMS format)</td></tr>
-    <tr><td><code>401</code></td><td>API key ভুল/মেলেনি</td></tr>
-    <tr><td><code>403</code></td><td>key ঠিক, কিন্তু device_id/payload অনুমোদিত নয়</td></tr>
-    <tr><td><code>404</code></td><td>payment_id পাওয়া যায়নি</td></tr>
-    <tr><td><code>429</code></td><td>Rate limit — পরে আবার</td></tr>
-    <tr><td><code>503</code></td><td>সাময়িক সমস্যা — retry</td></tr>
-  </table>
-  <p>পুরনো পাথ (<code>/api.php/v1/...</code>, <code>/api/v1/...</code>) এখনো কাজ করে।</p>
-
-  <h2 id="flow">১০. পূর্ণ Integration Flow</h2>
-  <div class="flow">১. আপনার সাইট (সার্ভার) → GET /v1/go (key + amount + order_id + success_url)
-২. PayLink                 → 302 → checkout পেজ (ক্রেতা দেখে)
-৩. ক্রেতা                  → আপনার বিকাশ/নগদ নম্বরে টাকা পাঠায়
-৪. আপনার APK              → POST /v1/webhook_sms (SMS সার্ভারে)
-৫. ক্রেতার ব্রাউজার         → POST /checkout/:id/live_check → paid + token
-৬. ক্রেতা                  → success_url?payment_id=...&token=...
-৭. আপনার সার্ভার          → POST /v1/validate_token → valid:true → পণ্য ছাড়</div>
-
-  <h2 id="sec">১১. Developer নিরাপত্তা নিয়ম</h2>
-  <div class="card">
-    <ol>
-      <li>API key সার্ভার-সাইডে (env) রাখুন — client JS-এ নয়, commit-এ নয়।</li>
-      <li>সম্ভব হলে সবসময় <code>X-API-Key</code> header।</li>
-      <li><code>status=paid</code> দেখেই বিশ্বাস করবেন না — <b>সবসময় <code>validate_token</code> + amount match</b>।</li>
-      <li><code>success_url</code> শুধু https + ড্যাশবোর্ডে <b>অনুমোদিত ডোমেইন</b> সেট করুন।</li>
-      <li>Key চুরি হলে অবিলম্বে রিজেনারেট (অ্যাপে নতুন key বসাতে হবে)।</li>
-      <li>একই অঙ্কের একাধিক অর্ডারে TrxID বাধ্যতামূলক রাখুন।</li>
-      <li><b>SMS কখনো ব্যাংকের প্রমাণ নয়</b> — বড় মূল্যে official verification রাখুন।</li>
-    </ol>
-  </div>
-
-  <p>বিস্তারণ নিয়ম (Render + Firebase rules) <a href="https://github.com/pintuisvibe-cpu/paylink-backend">README.md</a>-তে। সব নিরাপত্তা সুবিধা (rate limit, security headers, HMAC token, device binding, tightened rules) চালু অবস্থায় আছে।</p>
-</main>
-<footer>MIT License © 2026 pintuisvibe-cpu · <a href="/">PayLink হোম</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a></footer>
+        clearTimeout(resetTimer);
+        if (copied) {
+          btn.textContent = '✓ কপি হয়েছে!';
+          btn.classList.add('copied');
+          statusEl.style.color = '#077554';
+          statusEl.textContent = 'প্রম্পট কপি হয়েছে! এখন যেকোনো AI-কে পেস্ট করে দিন।';
+        } else {
+          statusEl.style.color = '#b12952';
+          statusEl.textContent = 'স্বয়ংক্রিয়ভাবে কপি করা যায়নি — বক্সের লেখা সিলেক্ট করে কপি করুন।';
+        }
+        resetTimer = setTimeout(function () {
+          btn.textContent = '📋 প্রম্পট কপি করুন';
+          btn.classList.remove('copied');
+          statusEl.textContent = '';
+        }, 3200);
+      });
+    })();
+  </script>
 </body>
 </html>

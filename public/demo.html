@@ -1,199 +1,509 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="bn">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PayLink Demo — No Real Payments</title>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700&family=Sora:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="panel.css">
-
-  <!-- FIREBASE AUTH SDK -->
-  
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PayLink — লাইভ স্যান্ডবক্স ও বাগ-ফিক্স টেস্টার</title>
+  <meta name="robots" content="noindex,nofollow" />
+  <link rel="stylesheet" href="/panel.css" />
 </head>
 <body>
-  <div role="note" style="padding:12px 18px;background:#fff7e0;color:#6b4b00;border-bottom:1px solid #ead79a;font:600 14px/1.5 Arial,sans-serif;text-align:center">
-    <b>DEMO ONLY / ডেমো:</b> এই পৃষ্ঠায় কাল্পনিক ডেটা দেখানো হয়। আসল লগইন, রেজিস্ট্রেশন, পেমেন্ট বা ডেটা সেভ হয় না।<br>
-    <span>Demo data only — no real login, registration, payment, or data saving.</span>
-  </div>
-  <!-- HOME -->
-  <div id="v-home" class="wrap hidden">
-    <div class="nav">
-      <div class="brand" onclick="go('home')"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6942ef"/><g transform="rotate(-40 20 20)" fill="none" stroke="white" stroke-width="3.4"><rect x="5" y="14" width="18" height="12" rx="6"/><rect x="17" y="14" width="18" height="12" rx="6"/></g></svg> PayLink</div>
-      <div>
-        <button class="btn btn-ghost" type="button" onclick="go('login')">লগইন</button>
-        <button class="btn btn-rose" type="button" onclick="go('register')">শুরু করুন</button>
-      </div>
-    </div>
-    <h1>স্বয়ংক্রিয় পেমেন্ট গেটওয়ে<br /><span style="color:var(--lime)">মার্চেন্ট ড্যাশবোর্ড</span></h1>
-    <button class="btn btn-rose" style="margin-top:15px" type="button" onclick="go('register')">অ্যাকাউন্ট তৈরি করুন</button>
-  </div>
-
-  <!-- LOGIN -->
-  <form id="v-login" class="card narrow hidden" onsubmit="return doLogin(event)" autocomplete="on">
-    <div class="brand" onclick="go('home')" style="margin-bottom:8px"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6942ef"/><g transform="rotate(-40 20 20)" fill="none" stroke="white" stroke-width="3.4"><rect x="5" y="14" width="18" height="12" rx="6"/><rect x="17" y="14" width="18" height="12" rx="6"/></g></svg> PayLink</div>
-    <h1 style="font-size:24px;margin:4px 0 8px">আবারও স্বাগতম!</h1><div class="sub">মার্চেন্ট ড্যাশবোর্ডে লগইন করুন</div>
-    <div class="err" id="loginErr"></div>
-    <label>ইমেইল</label>
-    <input id="loginEmail" name="username" type="email" required autocomplete="username" placeholder="example@gmail.com" />
-    <label>পাসওয়ার্ড</label>
-    <input id="loginPass" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" />
-    <button class="btn btn-rose btn-full" id="loginBtn" type="submit">লগইন করুন</button>
-    <p class="sub" style="text-align:center;margin-top:14px">অ্যাকাউন্ট নেই? <a href="/merchant/register">খুলুন</a></p>
-  <a class="preview" href="/demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
-
-  <!-- REGISTER -->
-  <form id="v-register" class="card narrow hidden" onsubmit="return doRegister(event)" autocomplete="on">
-    <div class="brand" onclick="go('home')" style="margin-bottom:8px"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6942ef"/><g transform="rotate(-40 20 20)" fill="none" stroke="white" stroke-width="3.4"><rect x="5" y="14" width="18" height="12" rx="6"/><rect x="17" y="14" width="18" height="12" rx="6"/></g></svg> PayLink</div>
-    <h1 style="font-size:24px;margin:4px 0 8px">নতুন মার্চেন্ট অ্যাকাউন্ট</h1>
-    <div class="err" id="regErr"></div>
-    <label>শপ/ব্যবসার নাম</label>
-    <input id="regName" name="organization" required placeholder="Network Computer" autocomplete="organization" />
-    <label>ইমেইল</label>
-    <input id="regEmail" name="email" type="email" required autocomplete="username email" placeholder="example@gmail.com" />
-    <label>পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label>
-    <input id="regPass" name="password" type="password" minlength="6" required autocomplete="new-password" placeholder="••••••••" />
-    <label>বিকাশ/নগদ নাম্বার</label>
-    <input id="regBkash" name="tel" type="tel" placeholder="019XXXXXXXX" required autocomplete="tel" />
-    <button class="btn btn-rose btn-full" id="regBtn" type="submit">অ্যাকাউন্ট তৈরি করুন</button>
-    <p class="sub" style="text-align:center;margin-top:14px">আগেই অ্যাকাউন্ট আছে? <a href="/merchant/login">লগইন</a></p>
-  <a class="preview" href="/demo.html">ডেমো ড্যাশবোর্ড দেখুন →</a></form>
-
-  <!-- APP / DASHBOARD -->
-  <div id="v-app" class="wrap">
-    <aside><a class="brand" href="/" style="color:inherit"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6942ef"/><g transform="rotate(-40 20 20)" fill="none" stroke="white" stroke-width="3.4"><rect x="5" y="14" width="18" height="12" rx="6"/><rect x="17" y="14" width="18" height="12" rx="6"/></g></svg> PayLink</a><button onclick="tab(0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>ড্যাশবোর্ড</button><button onclick="tab(1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 13l4-4 M8 10l-3 3a4 4 0 006 6l3-3 M16 14l3-3a4 4 0 00-6-6l-3 3"/></svg>পেমেন্ট লিংক</button><button onclick="tab(2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7h17l-4-4 M21 17H4l4 4"/></svg>লেনদেন</button><button onclick="tab(3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 2h12v20H6z M10 18h4"/></svg>অ্যাপ সংযোগ</button><button onclick="tab(4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 6l-5 6 5 6 M17 6l5 6-5 6 M14 3l-4 18"/></svg>API সেটআপ</button><button onclick="tab(5)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 5h18v15H3z M21 10h-7v5h7"/></svg>প্রোফাইল ও ওয়ালেট</button></aside><div class="top">
-      <div class="brand" id="heading">ড্যাশবোর্ড</div>
-      <div>
-        <span id="who" class="sub" style="margin-right:8px"></span>
-        <button class="btn btn-ghost" type="button" onclick="location.href='/merchant/login'">লগইন</button>
+  <div style="max-width:1180px;margin:0 auto;padding:24px 16px 60px">
+    <div class="top" style="flex-wrap:wrap;gap:12px">
+      <a class="brand" href="/" style="color:inherit">
+        <svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6942ef"/><g transform="rotate(-40 20 20)" fill="none" stroke="white" stroke-width="3.4"><rect x="5" y="14" width="18" height="12" rx="6"/><rect x="17" y="14" width="18" height="12" rx="6"/></g></svg>
+        PayLink Sandbox
+      </a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="btn btn-ghost btn-sm" href="/docs">API ডক্স</a>
+        <a class="btn btn-ghost btn-sm" href="/login">মার্চেন্ট লগইন</a>
+        <button class="btn btn-danger btn-sm" type="button" onclick="resetSandbox()">ডেটা রিসেট করুন</button>
       </div>
     </div>
 
-    <div class="stats">
-      <div class="stat">মোট পেমেন্ট<b id="stPay">০</b></div>
-      <div class="stat">সফল ট্রানজ্যাকশন<b id="stPaid">০</b></div>
+    <div id="sandboxAlert" class="card hidden" style="border-color:#ffd479;background:#fff8e6;margin-bottom:16px"></div>
+
+    <!-- Simulated Merchant Website User Wallets -->
+    <div class="stats" id="walletCards">
+      <div class="stat">রহিম আহমেদ (user_1001)<b id="bal1001">৳ 0</b></div>
+      <div class="stat">করিম ইসলাম (user_1002)<b id="bal1002">৳ 250</b></div>
+      <div class="stat">মোট IPN ওয়েবহুক ডেলিভারি<b id="whCount">0</b></div>
     </div>
 
-    <!-- মার্চেন্ট ওয়ালেট ও প্রোফাইল সেটিংস -->
-    <h2>মার্চেন্ট প্রোফাইল ও ওয়ালেট সেটিংস</h2>
-    <div class="card">
-      <label>ওয়েবসাইট/ব্যবসার নাম (Merchant Name)</label>
-      <input id="merchantNameInput" placeholder="Global Service" />
-
-      <label>টাকা গ্রহণ করার নাম্বার (bKash/Nagad Number)</label>
-      <input id="bkash" placeholder="019XXXXXXXX" />
-
-      <label>লোগো ইমেজ লিংক (Logo URL)</label>
-      <input id="merchantLogo" placeholder="https://example.com/logo.png" />
-
-      <label>সাকসেস URL (Success/Return URL)</label>
-      <input id="merchantSuccessUrl" placeholder="https://yourwebsite.com/recharge.php" />
-
-      <label>অনুমোদিত ডোমেইন (Domain Whitelisting / Lock)</label>
-      <input id="merchantDomain" placeholder="myshop.com" />
-
-      <label>ওয়েব হুক URL (IPN URL - পেমেন্ট নোটিফিকেশনের জন্য)</label>
-      <input id="merchantWebhook" placeholder="https://myshop.com/ipn_listener.php" />
-
-      <label>চেকআউট পেজ টেমপ্লেট</label>
-      <select id="selTemplate">
-        <option value="classic">Template 1 (Classic / সাধারণ)</option>
-        <option value="bkash_v1">Template 2 (bKash Gateway / ৩-স্টেপ)</option>
-      </select>
-      
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin-top:12px">
-        <input type="checkbox" id="skipTrx" style="width:18px;height:18px" checked />
-        <span style="font-size:13px;font-weight:600">TrxID স্কিপ করুন (শুধু মোবাইল নাম্বার দিয়ে অটো-রিচার্জ)</span>
-      </label>
-
-      <button class="btn btn-rose" style="margin-top:14px" type="button" onclick="alert('ডেমোতে তথ্য সংরক্ষণ করা হয় না।')">সেভ করুন</button>
-      <div class="ok" id="shopOk"></div>
-    </div>
-
-    <!-- ANDROID APP CONNECTIVITY & SECURE TOKEN -->
-    <h2>অ্যান্ড্রয়েড অ্যাপ কানেক্টিভিটি (SMS Reader App Setup)</h2>
-    <div class="card">
-      <label>আপনার সিক্রেট API Key (App Pairing Token)</label>
-      <div class="keybox" style="margin-bottom:10px;">
-        <span class="mono" id="appApiKeyBox">Demo only</span>
-        <button class="btn btn-ghost" type="button" onclick="copy('appApiKeyBox')">কপি</button>
+    <div class="grid-2" style="margin-top:20px">
+      <!-- Step 1: Create Payment -->
+      <div class="card">
+        <h2 style="margin-top:0">১. নতুন পেমেন্ট তৈরি করুন</h2>
+        <p class="sub" style="margin:0 0 10px;font-size:14px">মার্চেন্ট ওয়েবসাইট থেকে পেমেন্ট শুরু করলে যেমন ইনভয়েস তৈরি হয়।</p>
+        <div class="grid-2">
+          <div>
+            <label for="payAmt">টাকার পরিমাণ (৳)</label>
+            <input id="payAmt" type="number" min="1" max="100000" value="150" />
+          </div>
+          <div>
+            <label for="payUser">কোন ইউজারের ওয়ালেটে জমা হবে</label>
+            <select id="payUser">
+              <option value="user_1001">user_1001 (রহিম আহমেদ)</option>
+              <option value="user_1002">user_1002 (করিম ইসলাম)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label for="payOrder">Order ID</label>
+            <input id="payOrder" value="ORD_1001" />
+          </div>
+          <div>
+            <label for="payTpl">চেকআউট থিম</label>
+            <select id="payTpl" onchange="saveTpl()">
+              <option value="bkash_v1">bKash Theme</option>
+              <option value="classic">Classic Theme</option>
+            </select>
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+          <input id="paySkip" type="checkbox" style="width:18px;height:18px" onchange="saveTpl()" />
+          <span style="font-size:13.5px">TrxID স্কিপ মোড (শুধু ফোন নম্বর দিয়ে ম্যাচ)</span>
+        </label>
+        <button class="btn btn-full" id="createBtn" type="button" onclick="createPayment()">পেমেন্ট ইনভয়েস তৈরি করুন</button>
+        <div id="createOut" class="ok"></div>
+        <div id="createErr" class="err"></div>
       </div>
 
-      <label>SMS Webhook URL (অ্যাপ এই ঠিকানায় সরাসরি SMS পাঠাবে)</label>
-      <div class="keybox">
-        <span class="mono" id="appWebhookBox">Demo only</span>
-        <button class="btn btn-ghost" type="button" onclick="copy('appWebhookBox')">কপি</button>
-      </div>
-    </div>
-
-    <!-- API ENDPOINTS & CONFIGURATION -->
-    <h2>সকল API Endpoints ও বিবরণ</h2>
-    <div class="card">
-      <label>1. পেমেন্ট তৈরি করার লিংক (Go Link / Redirect URL)</label>
-      <div class="keybox" style="margin-bottom:10px;">
-        <span class="mono" id="epGo">Demo only</span>
-        <button class="btn btn-ghost" type="button" onclick="copy('epGo')">কপি</button>
-      </div>
-
-      <label>2. পেমেন্ট স্ট্যাটাস চেক API (GET)</label>
-      <div class="keybox" style="margin-bottom:10px;">
-        <span class="mono" id="epStatus">Demo only</span>
-        <button class="btn btn-ghost" type="button" onclick="copy('epStatus')">কপি</button>
-      </div>
-
-      <label>3. পেমেন্ট হিস্ট্রি API (GET)</label>
-      <div class="keybox" style="margin-bottom:10px;">
-        <span class="mono" id="epHistory">Demo only</span>
-        <button class="btn btn-ghost" type="button" onclick="copy('epHistory')">কপি</button>
-      </div>
-
-      <label>4. টোকেন ভ্যালিডেশন API (POST)</label>
-      <div class="keybox">
-        <span class="mono" id="epValidate">Demo only</span>
-        <button class="btn btn-ghost" type="button" onclick="copy('epValidate')">কপি</button>
+      <!-- Step 2: Simulate Incoming SMS -->
+      <div class="card">
+        <h2 style="margin-top:0">২. SMS Reader App সিমুলেট করুন</h2>
+        <p class="sub" style="margin:0 0 10px;font-size:14px">বিকাশ/নগদ/রকেটের SMS পাঠান এবং দেখুন লাইভ চেকআউট কীভাবে সাথে সাথে সফল হয়।</p>
+        <div class="grid-2">
+          <div>
+            <label for="smsAmt">SMS Amount (৳)</label>
+            <input id="smsAmt" type="number" value="150" />
+          </div>
+          <div>
+            <label for="smsTrx">TrxID (একই TrxID আবার দিয়ে টেস্ট করুন!)</label>
+            <input id="smsTrx" value="BL91XYZ789" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label for="smsFrom">প্রেরকের নম্বর</label>
+            <input id="smsFrom" value="01812345678" />
+          </div>
+          <div>
+            <label for="smsType">SMS ধরন</label>
+            <select id="smsType">
+              <option value="bkash">bKash Received (সফল হবে)</option>
+              <option value="nagad">Nagad Received (সফল হবে)</option>
+              <option value="rocket">Rocket Received (সফল হবে)</option>
+              <option value="debit">bKash Send Money Outgoing (ব্লক হবে!)</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+          <button class="btn btn-emerald" id="sendSmsBtn" style="flex:1" type="button" onclick="sendSms()">SMS সার্ভারে পাঠান</button>
+          <button class="btn btn-ghost" type="button" onclick="randomTrx()">নতুন TrxID</button>
+        </div>
+        <div id="smsOut" class="ok"></div>
+        <div id="smsErr" class="err"></div>
       </div>
     </div>
 
-    <!-- টেস্ট পেমেন্ট লিংক তৈরি -->
-    <h2>পেমেন্ট লিংক তৈরি করুন (টেস্ট)</h2>
-    <div class="card">
-      <label>টাকার পরিমাণ (৳)</label>
-      <input id="testAmt" type="number" value="150" min="1" max="25000" />
-      <button class="btn btn-rose" style="margin-top:12px" type="button" onclick="document.getElementById('testOk').textContent='ডেমো পেমেন্ট: ৳'+document.getElementById('testAmt').value">লিংক তৈরি করুন</button>
-      <div class="ok" id="testOk"></div>
-      <div class="err" id="testErr"></div>
+    <!-- Embedded Live Checkout Test Panel -->
+    <div id="livePanel" class="card hidden" style="margin-top:20px">
+      <div class="top" style="margin-bottom:10px;flex-wrap:wrap">
+        <h2 style="margin:0">৩. লাইভ পেমেন্ট পেজ (প্রতি ১.৫ সেকেন্ডে অটো-চেক)</h2>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="badge pending" id="liveBadge">অপেক্ষমাণ</span>
+          <a id="openFullLink" class="btn btn-ghost btn-sm" href="#" target="_blank">নতুন ট্যাবে খুলুন ↗</a>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label for="chkInput">TrxID অথবা প্রেরকের নম্বর দিয়ে অটো-চেক শুরু করুন</label>
+          <input id="chkInput" placeholder="BL91XYZ789" />
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button class="btn btn-sm" type="button" onclick="startLivePoll()">অটো-চেক চালু করুন</button>
+            <button class="btn btn-ghost btn-sm" type="button" onclick="useSameTrxTest()">একই TrxID টেস্ট করুন</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center">
+          <div id="liveMsg" class="live-status" style="width:100%;margin-top:0">
+            <span class="pulse-dot hidden" id="liveDot"></span>
+            <span id="liveText">এখনো কোনো ইনভয়েস সিলেক্ট হয়নি।</span>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <h2>পেমেন্ট হিস্ট্রি</h2>
+    <!-- Recent Payments -->
+    <h2>পেমেন্ট হিস্ট্রি ও IPN ডেলিভারি</h2>
     <div class="card">
       <div style="overflow:auto">
         <table>
-          <thead><tr><th>অর্ডার আইডি</th><th>টাকা</th><th>স্ট্যাটাস</th><th>TrxID</th></tr></thead>
-          <tbody id="payBody"></tbody>
+          <thead>
+            <tr>
+              <th>অর্ডার</th>
+              <th>গ্রাহক</th>
+              <th>টাকা</th>
+              <th>স্ট্যাটাস</th>
+              <th>TrxID</th>
+              <th>IPN ওয়েবহুক</th>
+              <th>অ্যাকশন</th>
+            </tr>
+          </thead>
+          <tbody id="paysBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Merchant Webhook Receiver Logs -->
+    <h2>মার্চেন্ট ওয়েবহুক রিসিভার লগ (সইকৃত HMAC IPN)</h2>
+    <div class="card">
+      <div style="overflow:auto">
+        <table>
+          <thead>
+            <tr>
+              <th>ইভেন্ট</th>
+              <th>গ্রাহক</th>
+              <th>টাকা</th>
+              <th>TrxID</th>
+              <th>HMAC Signature</th>
+              <th>ফলাফল</th>
+            </tr>
+          </thead>
+          <tbody id="whBody"></tbody>
         </table>
       </div>
     </div>
   </div>
 
+  <div id="toast" class="toast hidden"></div>
 
-<script>
-function go(name){location.href=name==='home'?'/':name==='login'?'/merchant/login':'/merchant/register'}
-function doLogin(event){event.preventDefault();alert('ডেমোতে লগইন করা যায় না।');return false}
-function doRegister(event){event.preventDefault();alert('ডেমোতে রেজিস্টার করা যায় না।');return false}
-</script><script>function tab(n){const selected=Number.isInteger(n)?n:0;document.querySelectorAll('aside button').forEach((b,i)=>{b.classList.toggle('active',selected===i);if(selected===i)document.getElementById('heading').textContent=b.textContent});const stats=document.querySelector('.stats');if(stats)stats.hidden=selected!==0;document.querySelectorAll('#v-app h2').forEach((h,i)=>{const hide=selected===0||[5,3,4,1,2][i]!==selected;h.hidden=hide;if(h.nextElementSibling)h.nextElementSibling.hidden=hide});window.scrollTo(0,0)}tab(0)</script><script>
-async function copy(id){
-  const el=document.getElementById(id);if(!el)return;
-  const text=String(el.textContent||el.value||'').trim();
-  try{if(!navigator.clipboard)throw Error('clipboard unavailable');await navigator.clipboard.writeText(text);alert('কপি হয়েছে!')}
-  catch(e){
-    const area=document.createElement('textarea');area.value=text;area.style.position='fixed';area.style.opacity='0';
-    document.body.appendChild(area);area.select();const copied=typeof document.execCommand==='function'&&document.execCommand('copy');area.remove();
-    alert(copied?'কপি হয়েছে!':'কপি করা যায়নি — লিংকটি সিলেক্ট করে কপি করুন।');
-  }
-}
-document.getElementById('who').textContent='ডেমো মার্চেন্ট';
-document.getElementById('stPay').textContent='৫';
-document.getElementById('stPaid').textContent='৪';
-document.getElementById('merchantNameInput').value='Demo Store';
-document.getElementById('payBody').innerHTML=[1250,950,400,3100,250].map((a,i)=>`<tr><td>#PL-${1024-i}</td><td>৳ ${a}</td><td><span class="badge ${i==1?'pending':'paid'}">${i==1?'অপেক্ষমাণ':'সফল'}</span></td><td>${i==1?'—':'DEMO923'+i}</td></tr>`).join('');
-</script></body>
+  <script>
+    let apiKey = "";
+    let activePid = "";
+    let pollTimer = null;
+    let pollSeq = 0;
+
+    function toEnglishDigits(str) {
+      const map = { "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4", "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9" };
+      return String(str || "").replace(/[০-৯]/g, d => map[d]);
+    }
+
+    function toast(msg, type = "success") {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast " + type;
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.add("hidden"), 2600);
+    }
+
+    function randomTrx() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let s = "PL";
+      for (let i = 0; i < 8; i++) s += chars[Math.floor(Math.random() * chars.length)];
+      document.getElementById("smsTrx").value = s;
+      document.getElementById("chkInput").value = s;
+    }
+
+    function clearEl(el) {
+      while (el.firstChild) el.removeChild(el.firstChild);
+    }
+
+    function td(text, cls) {
+      const cell = document.createElement("td");
+      if (cls) cell.className = cls;
+      cell.textContent = text;
+      return cell;
+    }
+
+    async function refreshState() {
+      let r;
+      try {
+        r = await fetch("/sandbox/state");
+      } catch {
+        return;
+      }
+      if (!r.ok) {
+        if (stateInterval) { clearInterval(stateInterval); stateInterval = null; }
+        const alertEl = document.getElementById("sandboxAlert");
+        alertEl.classList.remove("hidden");
+        alertEl.textContent = "স্যান্ডবক্স মোড নিষ্ক্রিয় আছে (প্রোডাকশন Firebase সংযুক্ত)। ENABLE_SANDBOX=true দিলে এটি চালু হবে।";
+        return;
+      }
+      const d = await r.json().catch(() => null);
+      if (!d) return;
+      apiKey = d.api_key;
+      document.getElementById("paySkip").checked = Boolean(d.skipTrx);
+
+      const u1 = d.wallet_users.find(u => u.id === "user_1001");
+      const u2 = d.wallet_users.find(u => u.id === "user_1002");
+      document.getElementById("bal1001").textContent = "৳ " + (u1 ? u1.balance : 0);
+      document.getElementById("bal1002").textContent = "৳ " + (u2 ? u2.balance : 0);
+      document.getElementById("whCount").textContent = String(d.webhook_logs.length);
+
+      const pBody = document.getElementById("paysBody");
+      clearEl(pBody);
+      if (!d.payments.length) {
+        const tr = document.createElement("tr");
+        const c = td("কোনো পেমেন্ট তৈরি হয়নি — উপরে '১. নতুন পেমেন্ট তৈরি করুন' এ ক্লিক করুন।", "sub");
+        c.colSpan = 7;
+        c.style.textAlign = "center";
+        tr.appendChild(c);
+        pBody.appendChild(tr);
+      } else {
+        for (const p of d.payments) {
+          const tr = document.createElement("tr");
+          tr.appendChild(td(p.orderId || "—", "mono"));
+          tr.appendChild(td(p.customerId || "—", "mono"));
+          tr.appendChild(td("৳ " + p.amount));
+
+          const stTd = document.createElement("td");
+          const stB = document.createElement("span");
+          const st = p.status === "pending" && (!p.expiresAt || Date.now() > p.expiresAt) ? "expired" : p.status;
+          stB.className = "badge " + st;
+          stB.textContent = st === "paid" ? "সফল" : st === "expired" ? "মেয়াদোত্তীর্ণ" : "অপেক্ষমাণ";
+          stTd.appendChild(stB);
+          tr.appendChild(stTd);
+
+          tr.appendChild(td(p.trxId || "—", "mono"));
+
+          const wbTd = document.createElement("td");
+          const wbB = document.createElement("span");
+          const ws = p.webhookStatus || "none";
+          wbB.className = "badge " + (ws === "sent" ? "" : ws);
+          wbB.textContent = ws === "sent" ? "✓ ওয়ালেট আপডেট" : ws === "failed" ? "ব্যর্থ" : ws === "pending" ? "চলছে" : "—";
+          wbTd.appendChild(wbB);
+          tr.appendChild(wbTd);
+
+          const actTd = document.createElement("td");
+          const a = document.createElement("a");
+          a.href = "/pay/" + encodeURIComponent(p.id);
+          a.className = "btn btn-ghost btn-sm";
+          a.textContent = "চেকআউট ↗";
+          actTd.appendChild(a);
+          tr.appendChild(actTd);
+          pBody.appendChild(tr);
+        }
+      }
+
+      const wBody = document.getElementById("whBody");
+      clearEl(wBody);
+      if (!d.webhook_logs.length) {
+        const tr = document.createElement("tr");
+        const c = td("এখনো কোনো ওয়েবহুক আসেনি। একটি পেমেন্ট সফল হলেই সাথে সাথে এখানে দেখাবে।", "sub");
+        c.colSpan = 6;
+        c.style.textAlign = "center";
+        tr.appendChild(c);
+        wBody.appendChild(tr);
+      } else {
+        for (const l of d.webhook_logs) {
+          const tr = document.createElement("tr");
+          tr.appendChild(td(l.event, "mono"));
+          tr.appendChild(td(l.customer_id || "—", "mono"));
+          tr.appendChild(td("৳ " + l.amount));
+          tr.appendChild(td(l.trx_id || "—", "mono"));
+          const sigTd = document.createElement("td");
+          const sigB = document.createElement("span");
+          sigB.className = "badge " + (l.signature_valid ? "" : "failed");
+          sigB.textContent = l.signature_valid ? "✓ Valid" : "Invalid";
+          sigTd.appendChild(sigB);
+          tr.appendChild(sigTd);
+          tr.appendChild(td(l.note || "—"));
+          wBody.appendChild(tr);
+        }
+      }
+    }
+
+    async function saveTpl() {
+      try {
+        await fetch("/sandbox/settings", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            template: document.getElementById("payTpl").value,
+            skipTrx: document.getElementById("paySkip").checked,
+          }),
+        });
+      } catch {
+        toast("সেটিংস আপডেট ব্যর্থ", "error");
+      }
+    }
+
+    async function createPayment() {
+      document.getElementById("createErr").classList.remove("show");
+      const out = document.getElementById("createOut");
+      out.textContent = "";
+      const amount = Number(document.getElementById("payAmt").value);
+      const customer_id = document.getElementById("payUser").value;
+      const order_id = document.getElementById("payOrder").value.trim() || "ORD_" + Date.now();
+
+      const btn = document.getElementById("createBtn");
+      btn.disabled = true;
+      try {
+        const r = await fetch("/v1/go?format=json", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-API-Key": apiKey },
+          body: JSON.stringify({ amount, customer_id, order_id }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) throw new Error(d.error || "Failed");
+
+        activePid = d.payment_id;
+        document.getElementById("smsAmt").value = amount;
+        document.getElementById("payOrder").value = "ORD_" + Math.floor(1000 + Math.random() * 9000);
+        document.getElementById("livePanel").classList.remove("hidden");
+        document.getElementById("openFullLink").href = d.checkout_url;
+        document.getElementById("chkInput").value = document.getElementById("smsTrx").value;
+        document.getElementById("liveBadge").className = "badge pending";
+        document.getElementById("liveBadge").textContent = "অপেক্ষমাণ";
+        setLive("ইনভয়েস তৈরি হয়েছে — TrxID দিয়ে অটো-চেক চালু করুন বা SMS পাঠান।", "live", false);
+        out.textContent = `✓ তৈরি হয়েছে: ${d.payment_id}`;
+        startLivePoll();
+        refreshState();
+      } catch (e) {
+        const err = document.getElementById("createErr");
+        err.textContent = e.message;
+        err.classList.add("show");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function sendSms() {
+      document.getElementById("smsErr").classList.remove("show");
+      const out = document.getElementById("smsOut");
+      out.textContent = "";
+      const amt = Number(document.getElementById("smsAmt").value).toFixed(2);
+      const trx = document.getElementById("smsTrx").value.trim().toUpperCase();
+      const from = document.getElementById("smsFrom").value.trim();
+      const type = document.getElementById("smsType").value;
+
+      let message = `You have received Tk ${amt} from ${from}. Fee Tk 0.00. Balance Tk 2,500.00. TrxID ${trx}`;
+      let sender = "bKash";
+      if (type === "nagad") {
+        sender = "NAGAD";
+        message = `Money Received. Amount: Tk ${amt} Sender: ${from} Ref: N/A TxnID: ${trx}`;
+      } else if (type === "rocket") {
+        sender = "16216";
+        message = `Tk ${amt} received from A/C ${from}-9. Fee:Tk 0.00. TxnId: ${trx}`;
+      } else if (type === "debit") {
+        message = `Send Money Tk ${amt} to ${from} successful. Fee Tk 5.00. TrxID ${trx}`;
+      }
+
+      const btn = document.getElementById("sendSmsBtn");
+      btn.disabled = true;
+      try {
+        const r = await fetch("/v1/webhook_sms", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            api_key: apiKey,
+            device_id: "sandbox_phone_01",
+            sender,
+            message,
+            timestamp: Date.now(),
+          }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          const err = document.getElementById("smsErr");
+          err.textContent = `ব্লক করা হয়েছে (${r.status}): ${d.error || "Rejected"}`;
+          err.classList.add("show");
+        } else {
+          out.textContent = d.duplicate
+            ? ` ডুপ্লিকেট SMS ইগনোর করা হয়েছে (TrxID: ${d.trx_id})`
+            : `✓ SMS সেভ হয়েছে: ৳${d.parsed_amount} | TrxID: ${d.trx_id}`;
+        }
+        refreshState();
+      } catch {
+        const err = document.getElementById("smsErr");
+        err.textContent = "সার্ভারে SMS পাঠানো যায়নি।";
+        err.classList.add("show");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function setLive(text, kind = "live", pulse = false) {
+      const box = document.getElementById("liveMsg");
+      box.className = "live-status" + (kind === "ok" ? " ok-box" : kind === "err" ? " err-box" : "");
+      document.getElementById("liveDot").classList.toggle("hidden", !pulse);
+      document.getElementById("liveText").textContent = text;
+    }
+
+    function useSameTrxTest() {
+      const trx = document.getElementById("smsTrx").value.trim().toUpperCase();
+      document.getElementById("chkInput").value = trx;
+      startLivePoll();
+    }
+
+    function startLivePoll() {
+      if (pollTimer) clearTimeout(pollTimer);
+      if (!activePid) return;
+      const mySeq = ++pollSeq;
+      const targetPid = activePid;
+      const val = document.getElementById("chkInput").value.trim();
+      const digits = toEnglishDigits(val).replace(/\D/g, "");
+      const isPhone = /^(?:88)?01[3-9]\d{8}$/.test(digits);
+      const body = isPhone ? { sender_number: digits.slice(-11) } : { trx_id: val };
+
+      const tick = async () => {
+        if (mySeq !== pollSeq || activePid !== targetPid) return;
+        try {
+          const r = await fetch(`/checkout/${encodeURIComponent(targetPid)}/live_check`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          });
+          if (mySeq !== pollSeq || activePid !== targetPid) return;
+          const d = await r.json();
+          if (mySeq !== pollSeq || activePid !== targetPid) return;
+          if (d.status === "paid") {
+            document.getElementById("liveBadge").className = "badge";
+            document.getElementById("liveBadge").textContent = "✓ সফল";
+            setLive(`✓ পেমেন্ট সফল! TrxID: ${d.trx_id} — মার্চেন্ট ওয়ালেটে IPN পাঠানো হচ্ছে…`, "ok", false);
+            setTimeout(refreshState, 500);
+            return;
+          }
+          if (d.status === "already_used") {
+            document.getElementById("liveBadge").className = "badge already_used";
+            document.getElementById("liveBadge").textContent = "ডুপ্লিকেট ব্লক";
+            setLive("⛔ " + (d.message || "এই TrxID ইতিমধ্যে ব্যবহৃত হয়েছে!"), "err", false);
+            return;
+          }
+          if (d.status === "expired") {
+            document.getElementById("liveBadge").className = "badge expired";
+            document.getElementById("liveBadge").textContent = "মেয়াদোত্তীর্ণ";
+            setLive("পেমেন্টের মেয়াদ শেষ।", "err", false);
+            return;
+          }
+          setLive("লাইভ যাচাই চলছে — প্রতি ১.৫ সেকেন্ডে অটোমেটিক SMS মেলানো হচ্ছে…", "live", true);
+          pollTimer = setTimeout(tick, 1500);
+        } catch {
+          if (mySeq !== pollSeq || activePid !== targetPid) return;
+          pollTimer = setTimeout(tick, 2500);
+        }
+      };
+      tick();
+    }
+
+    async function resetSandbox() {
+      if (pollTimer) clearTimeout(pollTimer);
+      activePid = "";
+      document.getElementById("livePanel").classList.add("hidden");
+      try {
+        const r = await fetch("/sandbox/reset", { method: "POST" });
+        if (!r.ok) throw new Error();
+        toast("স্যান্ডবক্স রিসেট হয়েছে!");
+        refreshState();
+      } catch {
+        toast("রিসেট ব্যর্থ হয়েছে", "error");
+      }
+    }
+
+    let stateInterval = setInterval(refreshState, 5000);
+    refreshState();
+  </script>
+</body>
 </html>
