@@ -417,6 +417,68 @@ const server = require('./server').listen(0, '127.0.0.1', async () => {
     const idLegacyTry = await create(key, 300);
     await check(idLegacyTry, { trx_id: '9K8L2M1N7P' }, 'already_used');
 
+    // 21. Regression: bkash_v1 strict 5-min window ignores SMS received even 1s before timer start
+    const prevTpl = data.paylink.users.a.template;
+    const prevSkip = data.paylink.users.a.skipTrx;
+    data.paylink.users.a.template = 'bkash_v1';
+    data.paylink.users.a.skipTrx = true;
+    try {
+      const idStrict = await create(key, 250);
+      // SMS arrives BEFORE user clicks CONFIRM (before /start)
+      const earlyRes = await (await call('/v1/webhook_sms', 200, {
+        api_key: key,
+        device_id: 'demo_phone',
+        sms_id: 'sms_strict_early',
+        sender: 'bKash',
+        mode: 'bkash',
+        message: 'You have received Tk 250.00 from 01755667788 TrxID EARLY12345',
+        timestamp: Date.now(),
+      })).json();
+      assert.equal(earlyRes.duplicate, false);
+
+      // Checking before /start must stay pending (not match early SMS)
+      await check(idStrict, { sender_number: '01755667788' }, 'pending');
+
+      // Backdate the early SMS receivedAt by 1s relative to upcoming /start
+      await new Promise((r) => setTimeout(r, 20));
+      const startRes = await (await call('/checkout/' + idStrict + '/start', 200, {
+        sender_number: '01755667788',
+      })).json();
+      assert.equal(startRes.timer_started, true);
+      assert.equal(startRes.locked_sender, '01755667788');
+      const startedAt = data.paylink.payments[idStrict].startedAt;
+      // Find early txn and make sure receivedAt is strictly 1s before startedAt
+      const earlyTxn = Object.values(data.paylink.txns.a).find((t) => t && t.trxId === 'EARLY12345');
+      assert.ok(earlyTxn, 'Early SMS must exist in store');
+      earlyTxn.receivedAt = startedAt - 1000;
+      earlyTxn.timestamp = startedAt - 1000;
+
+      // Even after /start, the SMS from 1 second earlier MUST be ignored!
+      await check(idStrict, { sender_number: '01755667788' }, 'pending');
+      assert.equal(earlyTxn.isUsed, false);
+
+      // Now a real SMS arrives inside the 5-minute window
+      const freshRes = await (await call('/v1/webhook_sms', 200, {
+        api_key: key,
+        device_id: 'demo_phone',
+        sms_id: 'sms_strict_fresh',
+        sender: 'bKash',
+        mode: 'bkash',
+        message: 'You have received Tk 250.00 from 01755667788 TrxID FRESH12345',
+        timestamp: Date.now(),
+      })).json();
+      assert.equal(freshRes.duplicate, false);
+
+      const paidStrict = await check(idStrict, { sender_number: '01755667788' }, 'paid');
+      assert.equal(paidStrict.trx_id, 'FRESH12345');
+      const freshTxn = Object.values(data.paylink.txns.a).find((t) => t && t.trxId === 'FRESH12345');
+      assert.equal(freshTxn.isUsed, true, 'Matched SMS must be marked isUsed=true immediately');
+      assert.equal(earlyTxn.isUsed, false, 'Ignored early SMS must stay untouched');
+    } finally {
+      data.paylink.users.a.template = prevTpl;
+      data.paylink.users.a.skipTrx = prevSkip;
+    }
+
     console.log(`${n} functional & bug-fix checks passed!`);
   } catch (e) {
     console.error(e);

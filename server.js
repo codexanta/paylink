@@ -1594,6 +1594,17 @@ app.all('/checkout/:id/live_check', rl(180), async (req, res) => {
     }
   }
 
+  // On the 3-step template (bkash_v1), SMS checking only runs inside the 5-minute
+  // window after the user enters the final checking page (POST /checkout/:id/start).
+  if (pay.template === 'bkash_v1' && (!pay.timerStarted || !Number(pay.startedAt))) {
+    return res.json({
+      status: 'pending',
+      message: 'চেকিং টাইমার এখনো শুরু হয়নি — প্রথমে নম্বর দিয়ে CONFIRM করুন।',
+      expires_at: pay.expiresAt,
+      server_time: Date.now(),
+    });
+  }
+
   // Wait for input if neither valid TrxID nor valid skipTrx sender is supplied
   if (!trx && !(pay.skipTrx && senderFilter)) {
     return res.json({
@@ -1608,9 +1619,14 @@ app.all('/checkout/:id/live_check', rl(180), async (req, res) => {
 
   const merchantTxns = (await fbGet(`/txns/${userId}`)) || {};
   const sortedTxns = Object.entries(merchantTxns).sort(
-    ([, a], [, b]) => normalizeTs(a && a.timestamp) - normalizeTs(b && b.timestamp)
+    ([, a], [, b]) =>
+      (Number(a && a.receivedAt) || normalizeTs(a && a.timestamp)) -
+      (Number(b && b.receivedAt) || normalizeTs(b && b.timestamp))
   );
   const now = Date.now();
+  const hasStrictTimer = Boolean(pay.timerStarted && Number(pay.startedAt) > 0);
+  const timerStartMs = hasStrictTimer ? Number(pay.startedAt) : 0;
+  const timerEndMs = Number(pay.expiresAt) || now;
 
   // If ANY row (including legacy pre-upgrade MD5 records) already consumed this TrxID,
   // block immediately so a replayed row with isUsed:false can never match.
@@ -1643,13 +1659,31 @@ app.all('/checkout/:id/live_check', rl(180), async (req, res) => {
     if (row.isUsed) continue;
     if (toPaisa(row.amount) !== requiredPaisa) continue;
 
-    const ts = normalizeTs(row.timestamp);
-    if (
-      ts < (pay.createdAt || now) - CLOCK_SKEW_BEFORE_MS ||
-      ts > now + CLOCK_SKEW_AFTER_MS ||
-      now - ts > FIVE_MIN
-    ) {
-      continue;
+    const rawPhoneTs = Number(row.timestamp);
+    const phoneTs = normalizeTs(row.timestamp);
+    const serverReceivedAt =
+      Number.isFinite(Number(row.receivedAt)) && Number(row.receivedAt) > 0
+        ? Number(row.receivedAt)
+        : phoneTs;
+
+    if (hasStrictTimer) {
+      // Strict 5-minute checking window: ignore ANY SMS that arrived on the server
+      // even 1ms before the timer started, or after the timer expired.
+      if (serverReceivedAt < timerStartMs || serverReceivedAt > timerEndMs) {
+        continue;
+      }
+      // Also ignore stale offline SMS whose phone timestamp is clearly before the timer started
+      if (Number.isFinite(rawPhoneTs) && rawPhoneTs > 0 && phoneTs < timerStartMs - CLOCK_SKEW_BEFORE_MS) {
+        continue;
+      }
+    } else {
+      if (
+        phoneTs < (pay.createdAt || now) - CLOCK_SKEW_BEFORE_MS ||
+        phoneTs > now + CLOCK_SKEW_AFTER_MS ||
+        now - phoneTs > FIVE_MIN
+      ) {
+        continue;
+      }
     }
 
     const rowSender = normalizePhone(row.sender);
