@@ -435,9 +435,56 @@ async function fbUpdate(p, data) {
   }
 }
 
+async function runExistingTransaction(ref, updateFn) {
+  let unsubscribe = null;
+  const hasRealtimeCache =
+    ref &&
+    typeof ref.on === 'function' &&
+    typeof ref.off === 'function' &&
+    typeof ref.once === 'function';
+  if (hasRealtimeCache) {
+    const noop = () => {};
+    try {
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 4000);
+        if (typeof timer.unref === 'function') timer.unref();
+        ref.on('value', noop, noop);
+        unsubscribe = () => ref.off('value', noop);
+        ref.once(
+          'value',
+          () => {
+            clearTimeout(timer);
+            resolve();
+          },
+          () => {
+            clearTimeout(timer);
+            resolve();
+          }
+        );
+      });
+    } catch {
+      if (unsubscribe) {
+        try {
+          unsubscribe();
+        } catch {}
+        unsubscribe = null;
+      }
+    }
+  }
+  try {
+    return await ref.transaction(updateFn);
+  } finally {
+    if (unsubscribe) {
+      try {
+        unsubscribe();
+      } catch {}
+    }
+  }
+}
+
 async function expirePaymentIfPending(pid) {
   try {
-    const txRes = await db.ref(`paylink/payments/${pid}`).transaction((old) => {
+    const txRes = await runExistingTransaction(db.ref(`paylink/payments/${pid}`), (old) => {
       if (!old || old.status !== 'pending') return undefined;
       if (old.expiresAt && Date.now() <= old.expiresAt) return undefined;
       return Object.assign({}, old, { status: 'expired' });
@@ -455,7 +502,7 @@ async function expirePaymentIfPending(pid) {
 
 async function lockSenderIfUnset(pid, sender) {
   try {
-    const txRes = await db.ref(`paylink/payments/${pid}`).transaction((old) => {
+    const txRes = await runExistingTransaction(db.ref(`paylink/payments/${pid}`), (old) => {
       if (!old || old.status !== 'pending') return undefined;
       if (old.lockedSender) return undefined;
       return Object.assign({}, old, { lockedSender: sender });
@@ -1077,7 +1124,7 @@ async function markPaid(pid, pay, txn, userId, txnKey) {
       claimedMerchantTrx = true;
 
       // 3. Atomic SMS transaction claim
-      const tRes = await txnRef.transaction((old) => {
+      const tRes = await runExistingTransaction(txnRef, (old) => {
         if (!old || old.isUsed) return undefined;
         if (normalizeTrxId(old.trxId) !== finalTrx) return undefined;
         if (toPaisa(old.amount) !== expectedPaisa) return undefined;
@@ -1099,7 +1146,7 @@ async function markPaid(pid, pay, txn, userId, txnKey) {
       // 4. Atomic payment invoice mark-as-paid
       let alreadyPaidByOther = null;
       let expiredNow = false;
-      const pRes = await payRef.transaction((old) => {
+      const pRes = await runExistingTransaction(payRef, (old) => {
         if (!old) return undefined;
         if (old.status === 'paid') {
           alreadyPaidByOther = old;
@@ -1434,15 +1481,16 @@ app.post('/checkout/:id/start', rl(60), async (req, res) => {
 
   const cleanSender = normalizePhone(b.sender_number || '');
   let senderMismatch = false;
-  const txRes = await db.ref(`paylink/payments/${pid}`).transaction((old) => {
+  const txRes = await runExistingTransaction(db.ref(`paylink/payments/${pid}`), (old) => {
     if (!old || old.status !== 'pending') return undefined;
-    if (old.expiresAt && now > old.expiresAt) return undefined;
+    const txNow = Date.now();
+    if (old.expiresAt && txNow > old.expiresAt) return undefined;
     const next = Object.assign({}, old);
     let changed = false;
     if (!old.timerStarted) {
       next.timerStarted = true;
-      next.startedAt = now;
-      next.expiresAt = now + PAY_TTL;
+      next.startedAt = txNow;
+      next.expiresAt = txNow + PAY_TTL;
       changed = true;
     }
     if (old.skipTrx && cleanSender) {
