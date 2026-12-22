@@ -453,6 +453,24 @@ async function expirePaymentIfPending(pid) {
   }
 }
 
+async function lockSenderIfUnset(pid, sender) {
+  try {
+    const txRes = await db.ref(`paylink/payments/${pid}`).transaction((old) => {
+      if (!old || old.status !== 'pending') return undefined;
+      if (old.lockedSender) return undefined;
+      return Object.assign({}, old, { lockedSender: sender });
+    });
+    const cur = txRes.snapshot && typeof txRes.snapshot.val === 'function'
+      ? txRes.snapshot.val()
+      : null;
+    if (cur && cur.lockedSender) return cur.lockedSender;
+    return txRes.committed ? sender : '';
+  } catch (e) {
+    console.error('[lockSenderIfUnset]', pid, e.message);
+    return '';
+  }
+}
+
 /* ------------------------------------------------------------------
    Crypto, signing, normalization & validation helpers
 ------------------------------------------------------------------ */
@@ -1359,6 +1377,8 @@ app.get('/checkout/:id', rl(180), async (req, res) => {
     merchant_logo: pay.merchantLogo || user.merchantLogo || '',
     bkash_number: pay.bkashNumber || user.bkashNumber || '',
     skipTrx: !!pay.skipTrx, // Use invoice snapshot (never weaken existing invoice)
+    locked_sender: pay.lockedSender || '',
+    timer_started: !!pay.timerStarted,
     created_at: pay.createdAt || 0,
     expires_at: pay.expiresAt || 0,
     server_time: Date.now(),
@@ -1371,6 +1391,100 @@ app.get('/checkout/:id', rl(180), async (req, res) => {
           webhook_status: pay.webhookStatus || 'none',
         }
       : {}),
+  });
+});
+
+/* ---------------- 2b. One-time Checking Timer Start + Sender Lock ---------------- */
+app.post('/checkout/:id/start', rl(60), async (req, res) => {
+  const pid = req.params.id;
+  if (!/^[\w-]{1,90}$/.test(pid)) return res.sendStatus(400);
+  const b = bodyObj(req);
+
+  const pay = await fbGet(`/payments/${pid}`);
+  if (!pay || !pay.id) return res.status(404).json({ error: 'ইনভয়েস পাওয়া যায়নি!' });
+
+  const now = Date.now();
+  if (pay.status === 'paid') {
+    return res.json({
+      status: 'paid',
+      amount: pay.amount,
+      order_id: pay.orderId || '',
+      trx_id: pay.trxId || '',
+      return_url: pay.return_url || '',
+      server_time: now,
+    });
+  }
+  if (!pay.expiresAt || now > pay.expiresAt || pay.status === 'expired') {
+    const latest = pay.status !== 'expired' ? await expirePaymentIfPending(pid) : 'expired';
+    if (latest === 'paid') {
+      const fresh = await fbGet(`/payments/${pid}`);
+      if (fresh && fresh.status === 'paid') {
+        return res.json({
+          status: 'paid',
+          amount: fresh.amount,
+          order_id: fresh.orderId || '',
+          trx_id: fresh.trxId || '',
+          return_url: fresh.return_url || '',
+          server_time: Date.now(),
+        });
+      }
+    }
+    return res.json({ status: 'expired', server_time: Date.now() });
+  }
+
+  const cleanSender = normalizePhone(b.sender_number || '');
+  let senderMismatch = false;
+  const txRes = await db.ref(`paylink/payments/${pid}`).transaction((old) => {
+    if (!old || old.status !== 'pending') return undefined;
+    if (old.expiresAt && now > old.expiresAt) return undefined;
+    const next = Object.assign({}, old);
+    let changed = false;
+    if (!old.timerStarted) {
+      next.timerStarted = true;
+      next.startedAt = now;
+      next.expiresAt = now + PAY_TTL;
+      changed = true;
+    }
+    if (old.skipTrx && cleanSender) {
+      if (old.lockedSender && old.lockedSender !== cleanSender) {
+        senderMismatch = true;
+        return changed ? next : undefined;
+      }
+      if (!old.lockedSender) {
+        next.lockedSender = cleanSender;
+        changed = true;
+      }
+    }
+    return changed ? next : undefined;
+  });
+
+  const cur = (txRes.snapshot && typeof txRes.snapshot.val === 'function' ? txRes.snapshot.val() : null) || pay;
+  if (senderMismatch || (cur.skipTrx && cur.lockedSender && cleanSender && cur.lockedSender !== cleanSender)) {
+    return res.json({
+      status: 'sender_locked',
+      message: 'এই ইনভয়েসের প্রেরক নম্বর ইতিমধ্যে লক করা আছে এবং পরিবর্তন করা যাবে না।',
+      locked_sender: cur.lockedSender || '',
+      expires_at: cur.expiresAt || pay.expiresAt,
+      timer_started: !!cur.timerStarted,
+      server_time: Date.now(),
+    });
+  }
+  if (cur.status === 'paid') {
+    return res.json({
+      status: 'paid',
+      amount: cur.amount,
+      order_id: cur.orderId || '',
+      trx_id: cur.trxId || '',
+      return_url: cur.return_url || '',
+      server_time: Date.now(),
+    });
+  }
+  res.json({
+    status: cur.status || 'pending',
+    expires_at: cur.expiresAt || pay.expiresAt,
+    locked_sender: cur.lockedSender || '',
+    timer_started: !!cur.timerStarted,
+    server_time: Date.now(),
   });
 });
 
@@ -1438,6 +1552,28 @@ app.all('/checkout/:id/live_check', rl(180), async (req, res) => {
       senderFilter = maybePhone;
       trx = '';
     }
+  }
+
+  // Lock the first sender number on skipTrx invoices so a caller cannot swap or try
+  // different numbers on the same invoice to claim someone else's payment.
+  if (pay.skipTrx && !trx && senderFilter) {
+    const locked = await lockSenderIfUnset(pid, senderFilter);
+    if (locked && locked !== senderFilter) {
+      return res.json({
+        status: 'sender_locked',
+        message: 'এই ইনভয়েসের প্রেরক নম্বর ইতিমধ্যে লক করা আছে এবং পরিবর্তন করা যাবে না।',
+        locked_sender: locked,
+        server_time: Date.now(),
+      });
+    }
+    if (locked) senderFilter = locked;
+  } else if (pay.skipTrx && pay.lockedSender && senderFilter && pay.lockedSender !== senderFilter) {
+    return res.json({
+      status: 'sender_locked',
+      message: 'এই ইনভয়েসের প্রেরক নম্বর ইতিমধ্যে লক করা আছে এবং পরিবর্তন করা যাবে না।',
+      locked_sender: pay.lockedSender,
+      server_time: Date.now(),
+    });
   }
 
   // If user explicitly provided a TrxID that has ALREADY been used on another payment, report clearly
@@ -2004,11 +2140,24 @@ app.get(['/login', '/register', '/dashboard', '/merchant'], sendPage('merchant.h
 app.get('/docs', sendPage('docs.html'));
 app.get(['/demo', '/sandbox'], sendPage('demo.html'));
 app.get('/pay', sendPage('pay.html'));
-app.get('/pay/:id', (req, res) => {
-  if (!/^[\w-]{1,90}$/.test(req.params.id)) {
+app.get('/pay/:id', async (req, res) => {
+  const pid = req.params.id;
+  if (!/^[\w-]{1,90}$/.test(pid)) {
     return res.status(404).sendFile(path.join(PUBLIC_DIR, '404.html'));
   }
   res.setHeader('Cache-Control', 'no-cache');
+  if (req.query.classic !== '1') {
+    try {
+      const pay = await fbGet(`/payments/${pid}`);
+      const user = pay && pay.userId ? await fbGet(`/users/${pay.userId}`) : null;
+      const tpl = (pay && pay.template) || (user && user.template) || 'classic';
+      if (tpl === 'bkash_v1' || tpl === 'bkashv1') {
+        return res.sendFile(path.join(PUBLIC_DIR, 'bkashv1.html'));
+      }
+    } catch {
+      // Fall through to classic checkout page
+    }
+  }
   res.sendFile(path.join(PUBLIC_DIR, 'pay.html'));
 });
 

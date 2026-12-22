@@ -101,9 +101,11 @@
     if (pathMatch) {
       try { pid = decodeURIComponent(pathMatch[1]); } catch { pid = pathMatch[1]; }
     }
-    if (!pid) pid = new URLSearchParams(location.search).get('p') || '';
+    const qs = new URLSearchParams(location.search);
+    if (!pid) pid = qs.get('p') || qs.get('payment_id') || '';
+    const forceClassic = qs.get('classic') === '1';
     const API_URL = '/checkout/' + encodeURIComponent(pid);
-    const POLL_INTERVAL_MS = 1500; // Live auto-check every 1.5 seconds
+    const POLL_INTERVAL_MS = 1500;
 
     const shell = document.getElementById('shell');
     const shopEl = document.getElementById('shop');
@@ -147,6 +149,7 @@
     let activePayload = null;
     let merchantOrderId = '';
     let merchantAmount = '';
+    let reqSeq = 0;
 
     function showToast(msg, type = 'success') {
       toastEl.textContent = msg;
@@ -168,8 +171,6 @@
       inputErr.textContent = msg || '';
       inputErr.classList.toggle('show', Boolean(msg));
     }
-
-    let reqSeq = 0;
 
     function toEnglishDigits(str) {
       const map = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
@@ -225,9 +226,7 @@
         timerText.textContent = `${mm}:${ss}`;
         const pct = Math.min(100, (leftMs / createdTotalMs) * 100);
         timerFill.style.width = `${pct}%`;
-        if (leftMs <= 0) {
-          handleExpired();
-        }
+        if (leftMs <= 0) handleExpired();
       };
       tick();
       countdownTimer = setInterval(tick, 1000);
@@ -301,9 +300,7 @@
     function scheduleNextPoll(delayMs = POLL_INTERVAL_MS) {
       stopPolling();
       if (isTerminal || !activePayload) return;
-      pollTimer = setTimeout(() => {
-        runLiveCheck(false);
-      }, delayMs);
+      pollTimer = setTimeout(() => runLiveCheck(false), delayMs);
     }
 
     async function runLiveCheck(isManual = false) {
@@ -328,8 +325,6 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(sentPayload),
         });
-
-        // Ignore stale responses if the user edited/cleared the input while request was in flight
         if (isTerminal || mySeq !== reqSeq || activePayload !== sentPayload) return;
 
         if (res.status === 429) {
@@ -343,27 +338,16 @@
         if (isTerminal || mySeq !== reqSeq || activePayload !== sentPayload) return;
         if (d.server_time) serverOffsetMs = d.server_time - Date.now();
 
-        if (d.status === 'paid') {
-          handlePaid(d);
-          return;
-        }
-        if (d.status === 'expired') {
-          handleExpired();
-          return;
-        }
+        if (d.status === 'paid') { handlePaid(d); return; }
+        if (d.status === 'expired') { handleExpired(); return; }
         if (d.status === 'already_used') {
           stopPolling();
           activePayload = null;
-          setStatus(
-            d.message || 'এই TrxID ইতিমধ্যে অন্য একটি পেমেন্টে ব্যবহৃত হয়েছে!',
-            'err',
-            false
-          );
+          setStatus(d.message || 'এই TrxID ইতিমধ্যে অন্য একটি পেমেন্টে ব্যবহৃত হয়েছে!', 'err', false);
           setInputError('অনুগ্রহ করে নতুন পেমেন্টের সঠিক TrxID দিন।');
           return;
         }
 
-        // Still pending — keep live auto-checking every 1.5 seconds!
         setStatus('লাইভ যাচাই চলছে — প্রতি সেকেন্ডে অটোমেটিক SMS মেলানো হচ্ছে…', 'live', true);
         scheduleNextPoll(POLL_INTERVAL_MS);
       } catch {
@@ -379,7 +363,6 @@
       }
     }
 
-    // Live polling starts immediately on submit AND automatically when a full valid TrxID/phone is typed
     verifyForm.addEventListener('submit', (e) => {
       e.preventDefault();
       setInputError('');
@@ -397,8 +380,6 @@
       runLiveCheck(true);
     });
 
-    // Auto-start live checking as soon as user finishes pasting a valid TrxID or sender number,
-    // and stop stale polling immediately if input is cleared or changed to something invalid.
     let autoDebounce = null;
     refInput.addEventListener('input', () => {
       setInputError('');
@@ -430,13 +411,9 @@
       }
     });
 
-    // Re-check immediately when user returns from bKash/Nagad app to this tab!
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && activePayload && !isTerminal) {
-        runLiveCheck(false);
-      }
+      if (!document.hidden && activePayload && !isTerminal) runLiveCheck(false);
     });
-
     window.addEventListener('pagehide', () => {
       stopPolling();
       stopCountdown();
@@ -451,7 +428,6 @@
         showToast('কপি করা যায়নি', 'error');
       }
     });
-
     document.getElementById('copyAmtBtn').addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(String(merchantAmount));
@@ -474,14 +450,16 @@
         if (!r.ok) throw new Error('Not found');
         const d = await r.json();
 
+        // Forward legacy /pay.html?p=... hits to the restored 3-step template
+        if (!forceClassic && (d.template === 'bkash_v1' || d.template === 'bkashv1')) {
+          location.replace('/bkashv1.html?p=' + encodeURIComponent(pid));
+          return;
+        }
+
         if (d.server_time) serverOffsetMs = d.server_time - Date.now();
         merchantOrderId = d.order_id || '';
         merchantAmount = d.amount;
         skipTrx = Boolean(d.skipTrx);
-
-        if (d.template === 'bkash_v1') {
-          shell.classList.add('bkash-theme');
-        }
 
         shopEl.textContent = d.merchant_name || 'Merchant Shop';
         orderLabel.textContent = merchantOrderId ? `অর্ডার: ${merchantOrderId}` : 'সুরক্ষিত পেমেন্ট';
@@ -493,10 +471,7 @@
           merchantLogo.classList.remove('hidden');
         }
 
-        if (d.status === 'paid') {
-          handlePaid(d);
-          return;
-        }
+        if (d.status === 'paid') { handlePaid(d); return; }
 
         expiresAt = Number(d.expires_at || 0);
         const now = Date.now() + serverOffsetMs;

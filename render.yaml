@@ -3,7 +3,7 @@ services:
     name: paylink-merchant
     runtime: node
     plan: free
-    buildCommand: npm ci --omit=dev
+    buildCommand: npm install --omit=dev --legacy-peer-deps
     startCommand: npm start
     healthCheckPath: /health
     envVars:
